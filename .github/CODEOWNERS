@@ -1,0 +1,12 @@
+# Chủ sở hữu mặc định cho toàn bộ repository.
+# Ghi chú: Sau khi mời 4 thành viên còn lại vào GitHub (Settings -> Collaborators),
+# bổ sung handle GitHub của từng thành viên vào các dòng phù hợp bên dưới.
+#
+# Danh sách nhóm 5 thành viên (theo Tôn chỉ & SOW):
+# - Sơn Nhật Trường (PM / SM / Backend): @ntruong1205
+# - Cao Đoàn Minh Trung (UI/UX / Frontend): @<github-handle-trung>
+# - Bùi Đức Quang (Tech Lead / Backend / AI Chatbot): @<github-handle-quang>
+# - Hồ Trung Đạt (UI/UX / QA): @<github-handle-dat>
+# - Trần Anh Quân (PO / BA / QA-QC): @<github-handle-quan>
+
+* @ntruong1205

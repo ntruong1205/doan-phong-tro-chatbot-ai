@@ -1,0 +1,41 @@
+# Biến môi trường & bí mật (tuyệt đối không commit)
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+*.pem
+*.key
+*.p12
+*.pfx
+*credentials*.json
+*secret*.json
+
+# Tệp tạm của Microsoft Office & hệ điều hành
+~$*
+*.tmp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE & trình soạn thảo
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# Thư viện & bản build (Node / Python / Java / chung)
+node_modules/
+dist/
+build/
+.next/
+out/
+coverage/
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+*.log
+logs/

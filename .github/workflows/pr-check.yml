@@ -1,0 +1,96 @@
+name: PR Policy Check
+
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - opened
+      - edited
+      - synchronize
+      - reopened
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  pr-policy-check:
+    name: pr-policy-check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check Jira issue key in PR title and commits
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$PR_TITLE" | grep -qE 'KAN-[0-9]+'; then
+            echo "::error::Tieu de PR phai chua ma issue Jira (vi du: KAN-10: Mo ta ngan)."
+            exit 1
+          fi
+
+          git fetch origin "$BASE_REF" --depth=50 >/dev/null 2>&1 || true
+          COMMITS=$(git log --format=%H "origin/${BASE_REF}..HEAD")
+          if [ -z "$COMMITS" ]; then
+            echo "::error::Khong tim thay commit nao tren nhanh PR so voi ${BASE_REF}."
+            exit 1
+          fi
+
+          MISSING=0
+          while IFS= read -r sha; do
+            msg=$(git log -1 --format=%s "$sha")
+            if ! printf '%s' "$msg" | grep -qE 'KAN-[0-9]+'; then
+              echo "::error::Commit ${sha:0:7} thieu ma Jira KAN-XX: ${msg}"
+              MISSING=1
+            fi
+          done <<< "$COMMITS"
+
+          if [ "$MISSING" -ne 0 ]; then
+            exit 1
+          fi
+          echo "OK: PR title va toan bo commit deu co ma Jira KAN-XX."
+
+      - name: Check PR description is filled
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          set -euo pipefail
+          BODY_TRIMMED=$(printf '%s' "$PR_BODY" | tr -d '[:space:]')
+          if [ "${#BODY_TRIMMED}" -lt 20 ]; then
+            echo "::error::Mo ta PR qua ngan hoac bi bo trong. Vui long dien mau PULL_REQUEST_TEMPLATE."
+            exit 1
+          fi
+          echo "OK: Mo ta PR hop le."
+
+      - name: Check forbidden files and leaked secrets
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          CHANGED_FILES=$(git diff --name-only --diff-filter=ACMR "origin/${BASE_REF}...HEAD")
+          if [ -n "$CHANGED_FILES" ]; then
+            while IFS= read -r file; do
+              base=$(basename "$file")
+              if [[ "$base" == ".env" || ( "$base" == .env.* && "$base" != ".env.example" && "$base" != ".env.sample" && "$base" != ".env.template" ) ]]; then
+                echo "::error::Khong duoc commit tep moi truong nhay cam: $file"
+                exit 1
+              fi
+              if [[ "$base" == *.pem || "$base" == *.key || "$base" == *.p12 || "$base" == *.pfx || "$base" == *credentials*.json || "$base" == *secret*.json || "$base" == ~\$* ]]; then
+                echo "::error::Khong duoc commit tep khoa/bi mat/tep tam Office: $file"
+                exit 1
+              fi
+            done <<< "$CHANGED_FILES"
+          fi
+
+          ADDED_DIFF=$(git diff -U0 --diff-filter=ACMR "origin/${BASE_REF}...HEAD" -- ':!.github/workflows/pr-check.yml' || true)
+          if printf '%s\n' "$ADDED_DIFF" | grep -E '^\+' | grep -qE '(AIza[0-9A-Za-z_-]{35}|ghp_[0-9A-Za-z]{36}|gho_[0-9A-Za-z]{36}|github_pat_[0-9A-Za-z_]{20,}|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN (RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----)'; then
+            echo "::error::Phat hien dau hieu lo API key hoac private key trong diff PR!"
+            exit 1
+          fi
+          echo "OK: Khong phat hien tep nhay cam hoac lo khoa bi mat."
