@@ -6,7 +6,7 @@ Trạng thái dự thảo chờ Leader duyệt. Nhánh `feat/KAN-73-auth-rbac` l
 
 KAN-73 thực hiện YC01 của story KAN-10. Sinh viên và chủ trọ tự đăng ký, ba vai trò đều đăng nhập được, và API có cơ chế dùng chung để xác thực và kiểm tra vai trò trên máy chủ. KAN-76 dùng cơ chế này để triển khai kiểm tra chủ sở hữu tin và quyền duyệt tin. Các API tin đăng, duyệt lại và nhật ký thuộc phần tích hợp KAN-76.
 
-`develop` hiện có tài liệu KAN-23 và báo cáo QA KAN-33. Chưa có mã backend, tệp OpenAPI, ERD đã duyệt hoặc migration trên nhánh này. Leader xác nhận Anh Quân chưa có stack backend. Hợp đồng bên dưới là đề xuất để Leader duyệt và Anh Quân xác nhận trước khi hai nhánh phụ thuộc vào nhau.
+`develop` hiện có tài liệu KAN-23 và báo cáo QA KAN-33. Chưa có mã backend, tệp OpenAPI, ERD đã duyệt hoặc migration trên nhánh này. Thiết kế dùng tên bảng và cột tài khoản từ sơ đồ ERD Leader gửi trong trao đổi KAN-73. Leader xác nhận Anh Quân chưa có stack backend. Hợp đồng bên dưới là đề xuất để Leader duyệt và Anh Quân xác nhận trước khi hai nhánh phụ thuộc vào nhau.
 
 Nguồn dự án gồm [KAN-73](https://thptpvh.atlassian.net/browse/KAN-73), [KAN-10](https://thptpvh.atlassian.net/browse/KAN-10), [KAN-76](https://thptpvh.atlassian.net/browse/KAN-76), [KAN-23](../../backend/KAN-23-kien-truc-va-hop-dong-api-du-thao.md), [KAN-33](../../quality/KAN-33-bao-cao-kiem-tra-migration-seed-va-review-unique.md), [SOW v0.2](../../../SOW_Website_PhongTro_ChatbotAI_v0.2.docx) và [Phát biểu phạm vi](../../../Phat_bieu_pham_vi_Website_phong_tro_chatbot_AI.docx).
 
@@ -33,14 +33,15 @@ Base path `/api/v1`. Các lỗi dùng cấu trúc `{ error: { code, message, det
 
 ## Hợp đồng cho Anh Quân và KAN-76
 
-- `AuthenticatedUser` gồm `id: string` (UUID) và `role: Role`. `Role` có ba giá trị `student`, `landlord`, `admin`. Khách là request công khai, không phải giá trị lưu trong bảng `users`.
+- `AuthenticatedUser` gồm `id: string` (ánh xạ từ `ma_nguoidung`) và `role: Role` (ánh xạ từ `vaitro`). `Role` có ba giá trị `student`, `landlord`, `admin`. Khách truy cập route công khai và không có bản ghi vai trò trong `nguoi_dung`.
 - Auth và kiểm tra vai trò dùng guard toàn cục, private theo mặc định. KAN-76 gắn `@Public()` cho API đọc tin đã duyệt và `@Roles(Role.Landlord)` cho tạo/sửa/ẩn tin. Endpoint duyệt hoặc từ chối dùng `@Roles(Role.Admin)`. `@CurrentUser()` trả `AuthenticatedUser` đã được guard xác thực.
-- KAN-76 lấy `ownerId` từ `user.id` khi tạo tin. Khi sửa/ẩn, module tin đối chiếu `user.id` với chủ sở hữu tại thời điểm ghi và trả `403` khi sai chủ. Những khóa ngoại như `listings.owner_id` và ID người duyệt tham chiếu `users.id`.
+- KAN-76 lấy `user.id` làm mã chủ sở hữu khi tạo tin. Khi sửa/ẩn, module tin đối chiếu `user.id` với chủ sở hữu tại thời điểm ghi và trả `403` khi sai chủ. Theo ERD, `tin_dang.ma_nguoidung` và `nhat_ky_kiem_duyet.ma_nguoi_duyet` tham chiếu `nguoi_dung.ma_nguoidung`.
 
 ## CSDL và thông tin xác thực
 
-- Bảng `users` đề xuất có `id` UUID khóa chính, `email` duy nhất, `password_hash`, `role` với ràng buộc ba giá trị và `created_at`. Email được trim và chuyển thường theo cùng quy ước khi đăng ký/đăng nhập. Ràng buộc unique xử lý cả hai yêu cầu đăng ký đồng thời.
-- Nếu KAN-32 đã bàn giao schema tài khoản khi bắt đầu triển khai, KAN-73 dùng lại bảng và công cụ migration của nhóm. Nếu chưa có, đề xuất KAN-73 sở hữu migration khởi tạo riêng cho `users` bằng Prisma, thống nhất hợp đồng bảng với KAN-32 và KAN-76 trước khi thêm khóa ngoại. Đưa migration tạo `users` vào `develop` trước các migration tham chiếu bảng này. Nếu hai nhánh cùng tạo bảng trong lúc làm song song, đối chiếu lại với `develop` trước khi mở PR để giữ một migration khởi tạo duy nhất.
+- Bảng `nguoi_dung` theo ERD gồm `ma_nguoidung` (khóa chính), `email`, `matkhau`, `vaitro` và `ngaytao`. Cột `matkhau` lưu hash Argon2id. KAN-73 đề xuất kiểu UUID cho khóa chính và ràng buộc ba giá trị cho `vaitro`. ERD chưa ghi kiểu khóa, nên KAN-32 và KAN-76 cần xác nhận cùng kiểu trước khi tạo migration. Hợp đồng API biểu diễn mã tài khoản dưới dạng chuỗi.
+- Email được trim và chuyển thường theo cùng quy ước khi đăng ký và đăng nhập. Ràng buộc unique ở CSDL xử lý cả hai yêu cầu đăng ký đồng thời.
+- Nếu KAN-32 đã bàn giao schema tài khoản khi bắt đầu triển khai, KAN-73 dùng lại bảng và công cụ migration của nhóm. Nếu chưa có, đề xuất KAN-73 sở hữu migration khởi tạo riêng cho `nguoi_dung` bằng Prisma, thống nhất hợp đồng bảng với KAN-32 và KAN-76 trước khi thêm khóa ngoại. Đưa migration tạo `nguoi_dung` vào `develop` trước các migration tham chiếu bảng này. Nếu hai nhánh cùng tạo bảng trong lúc làm song song, đối chiếu lại với `develop` trước khi mở PR để giữ một migration khởi tạo duy nhất.
 - Dùng Argon2id cho mật khẩu với salt ngẫu nhiên từ thư viện. Khởi điểm theo OWASP là 19 MiB bộ nhớ, 2 lượt và parallelism 1. Giữ nguyên ký tự mật khẩu khi băm và kiểm tra. Vật liệu ký JWT, mật khẩu và hash chỉ xuất hiện ở nơi cần cho xác thực. Repo dùng placeholder trong `.env.example` và dữ liệu kiểm thử giả. [OWASP Password Storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
 
 ## Chính sách chờ PO quyết định
