@@ -1,12 +1,12 @@
 # KAN-73 — Thiết kế tài khoản và phân quyền
 
-Trạng thái dự thảo chờ Leader duyệt. Nhánh `feat/KAN-73-auth-rbac` lấy từ `origin/develop` tại `ad546dc`. Bàn giao qua PR vào `develop`.
+Leader đã duyệt thiết kế theo ERD. Các chính sách và phối hợp liên nhóm có trạng thái riêng ở các mục bên dưới. Nhánh `feat/KAN-73-auth-rbac` lấy từ `origin/develop` tại `ad546dc`. Bàn giao qua PR vào `develop`.
 
 ## Mục tiêu và phạm vi
 
 KAN-73 thực hiện YC01 của story KAN-10. Sinh viên và chủ trọ tự đăng ký, ba vai trò đều đăng nhập được, và API có cơ chế dùng chung để xác thực và kiểm tra vai trò trên máy chủ. KAN-76 dùng cơ chế này để triển khai kiểm tra chủ sở hữu tin và quyền duyệt tin. Các API tin đăng, duyệt lại và nhật ký thuộc phần tích hợp KAN-76.
 
-`develop` hiện có tài liệu KAN-23 và báo cáo QA KAN-33. Chưa có mã backend, tệp OpenAPI, ERD đã duyệt hoặc migration trên nhánh này. Thiết kế dùng tên bảng và cột tài khoản từ sơ đồ ERD Leader gửi trong trao đổi KAN-73. Leader xác nhận Anh Quân chưa có stack backend. Hợp đồng bên dưới là đề xuất để Leader duyệt và Anh Quân xác nhận trước khi hai nhánh phụ thuộc vào nhau.
+`develop` hiện có tài liệu KAN-23 và báo cáo QA KAN-33. Chưa có mã backend, tệp OpenAPI, ERD đã duyệt hoặc migration trên nhánh này. Thiết kế dùng tên bảng và cột tài khoản từ sơ đồ ERD Leader gửi trong trao đổi KAN-73. Leader xác nhận Anh Quân chưa có stack backend. Hợp đồng tích hợp vẫn cần Anh Quân xác nhận trước khi hai nhánh phụ thuộc vào nhau.
 
 Nguồn dự án gồm [KAN-73](https://thptpvh.atlassian.net/browse/KAN-73), [KAN-10](https://thptpvh.atlassian.net/browse/KAN-10), [KAN-76](https://thptpvh.atlassian.net/browse/KAN-76), [KAN-23](../../backend/KAN-23-kien-truc-va-hop-dong-api-du-thao.md), [KAN-33](../../quality/KAN-33-bao-cao-kiem-tra-migration-seed-va-review-unique.md), [SOW v0.2](../../../SOW_Website_PhongTro_ChatbotAI_v0.2.docx) và [Phát biểu phạm vi](../../../Phat_bieu_pham_vi_Website_phong_tro_chatbot_AI.docx).
 
