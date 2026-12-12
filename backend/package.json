@@ -9,7 +9,11 @@
     "start": "node dist/main.js",
     "start:dev": "npm run build && npm start",
     "lint": "eslint src test",
-    "test:e2e": "jest --runInBand"
+    "test:e2e": "jest --runInBand",
+    "admin:create": "node dist/cli/create-admin.js",
+    "db:deploy:test": "prisma migrate deploy --config prisma.test.config.ts",
+    "pretest:e2e": "npm run build",
+    "openapi:validate": "node scripts/validate-openapi.cjs"
   },
   "type": "commonjs",
   "dependencies": {

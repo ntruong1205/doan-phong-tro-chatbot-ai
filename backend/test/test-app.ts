@@ -6,12 +6,10 @@ import { Test } from '@nestjs/testing';
 import { Pool } from 'pg';
 import { AppModule } from '../src/app.module';
 import { configureHttp } from '../src/http/configure-http';
+import { testDatabaseUrl } from './test-database';
 
 export async function createTestApp(controllers: Type<unknown>[] = []) {
-  const databaseUrl = process.env.TEST_DATABASE_URL;
-  if (!databaseUrl || databaseUrl === process.env.DATABASE_URL) {
-    throw new Error('Set TEST_DATABASE_URL to a separate PostgreSQL test database.');
-  }
+  const databaseUrl = testDatabaseUrl();
 
   process.env.DATABASE_URL = databaseUrl;
   process.env.JWT_SECRET = randomUUID() + randomUUID();
