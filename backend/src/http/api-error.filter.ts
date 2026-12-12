@@ -20,6 +20,9 @@ export class ApiErrorFilter implements ExceptionFilter {
       ? { code: exception.code, message: exception.message, details: exception.details }
       : generic;
 
+    if (error.code === 'UNAUTHENTICATED') {
+      httpAdapter.setHeader(response, 'WWW-Authenticate', 'Bearer');
+    }
     httpAdapter.reply(response, { error: { ...error, requestId: randomUUID() } }, status);
   }
 }

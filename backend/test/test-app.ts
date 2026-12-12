@@ -1,13 +1,13 @@
 import 'reflect-metadata';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
-import { INestApplication } from '@nestjs/common';
+import type { INestApplication, Type } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Pool } from 'pg';
 import { AppModule } from '../src/app.module';
 import { configureHttp } from '../src/http/configure-http';
 
-export async function createTestApp() {
+export async function createTestApp(controllers: Type<unknown>[] = []) {
   const databaseUrl = process.env.TEST_DATABASE_URL;
   if (!databaseUrl || databaseUrl === process.env.DATABASE_URL) {
     throw new Error('Set TEST_DATABASE_URL to a separate PostgreSQL test database.');
@@ -15,9 +15,12 @@ export async function createTestApp() {
 
   process.env.DATABASE_URL = databaseUrl;
   process.env.JWT_SECRET = randomUUID() + randomUUID();
+  process.env.JWT_ISSUER = 'phongtro-api';
+  process.env.JWT_AUDIENCE = 'phongtro-clients';
+  process.env.JWT_TTL_SECONDS = '900';
   const prefix = 'kan73-' + randomUUID();
   const pool = new Pool({ connectionString: databaseUrl });
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule], controllers }).compile();
   const app: INestApplication = moduleRef.createNestApplication();
   configureHttp(app);
   await app.init();
