@@ -58,6 +58,16 @@ describe('Account API', () => {
     expect(response.body.error.code).toBe('VALIDATION_ERROR');
   });
 
+  it('rejects a reserved extra property before registration validation', async () => {
+    const email = fixture.email('reserved-field');
+    const result = await request(fixture.app.getHttpServer()).post(route)
+      .send({ email, password: samplePassword, role: 'student', prototype: {} })
+      .expect(400);
+    expect(result.body.error.code).toBe('VALIDATION_ERROR');
+    const rows = await fixture.pool.query('SELECT 1 FROM nguoi_dung WHERE email = $1', [email]);
+    expect(rows.rowCount).toBe(0);
+  });
+
   it('enforces registration uniqueness under concurrency', async () => {
     const email = fixture.email('race');
     const results = await Promise.all([email, ' ' + email.toUpperCase() + ' '].map((input) =>
