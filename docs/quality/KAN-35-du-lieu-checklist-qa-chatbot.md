@@ -221,7 +221,7 @@ Không có finding runtime mới được ghi nhận trong tài liệu chuẩn b
 3. KAN-13 Q2: chốt hình thức xác nhận ghi và vai trò nào được dùng save/contact/report; không tự diễn giải attachment demo thành quyết định đã duyệt.
 4. KAN-13 Q3: chốt provider, latency, rate limit và ngân sách; giới hạn trong KAN-87 attachment là thông số demo, không phải cấu hình production đã phê duyệt.
 5. Cần đưa chat source/OpenAPI/tool trace và fixtures vào candidate được QA chỉ định trước khi thực hiện runtime test; KAN-83/KAN-92 và sau đó KAN-88 giữ phạm vi kiểm tra chuyên sâu của chúng.
-6. Jira KAN-35 yêu cầu evidence được lưu tại Jira. Tài liệu này được chuẩn bị để review/đính kèm; chưa upload hoặc bình luận Jira trong lượt này.
+6. Jira KAN-35 yêu cầu evidence được lưu tại Jira. Sau khi được commit và review, đính kèm bản tài liệu này vào KAN-35; không tự đổi trạng thái Jira.
 
 ## 9. Nội dung gợi ý lưu vào Jira KAN-35
 
