@@ -42,7 +42,7 @@
 | Hợp đồng | `backend/openapi.yaml` mô tả API thực, dữ liệu mẫu và quy tắc tương thích với frontend, chatbot. |
 | Giao diện | `frontend/src/pages/listings/ListingDetailPage.tsx`, `frontend/src/components/listings/ReviewFormModal.tsx`, `ViolationReportModal.tsx` và các trang admin `AdminReportsPage.tsx`, `AdminReviewsPage.tsx`, `AdminListingsPage.tsx`, `AdminUsersPage.tsx`, `AdminAuditLogsPage.tsx`, `AdminAnalyticsPage.tsx`. Mở rộng `frontend/src/services/adminService.ts`, `listingsService.ts` và kiểu API hiện có. |
 
-## Bước 1 · Khóa tài khoản và điều kiện công khai
+### Task 1: Khóa tài khoản và điều kiện công khai
 
 **Files kiểm thử** `backend/test/auth.e2e-spec.ts`, `backend/test/listings.e2e-spec.ts`, thêm `backend/test/violations.e2e-spec.ts`.
 
@@ -54,7 +54,7 @@
 - [ ] Triển khai quyền admin ẩn tin và khóa/mở khóa. Tách khóa chủ trọ khỏi cờ ẩn của tin. Ghép quy tắc khóa vào điều kiện đủ chuẩn công khai hiện dùng, kể cả SQL, đường chi tiết/liên hệ và kiểm tra báo cáo ở bước sau. Tránh trả lỗi toàn bộ danh sách nếu một tin hết điều kiện giữa truy vấn danh sách và đọc chi tiết.
 - [ ] Chạy lại bộ e2e ở trên, `npm run build` và `npm run openapi:validate`. Dùng dữ liệu có sẵn trong DB test để xác minh nâng cấp, kiểm tra thêm một DB test rỗng. Commit `KAN-12: Them khoa tai khoan va quy tac cong khai tin`.
 
-## Bước 2 · Đánh giá phòng và ẩn đánh giá
+### Task 2: Đánh giá phòng và ẩn đánh giá
 
 **Files kiểm thử** Thêm `backend/test/reviews.e2e-spec.ts`.
 
@@ -65,7 +65,7 @@
 - [ ] Thêm schema review với khóa duy nhất `(student_id, listing_id)`, kiểm tra miền điểm ở DB và FK theo ID ổn định. Đọc/tạo theo điều kiện công khai ở bước 1. Chuyển lỗi xung đột khóa duy nhất thành `409` và dùng nhật ký bước 1 khi admin ẩn.
 - [ ] Chạy `npm run test:e2e -- reviews.e2e-spec.ts` và `npm run openapi:validate`. Commit `KAN-12: Them danh gia phong va an danh gia vi pham`.
 
-## Bước 3 · Báo cáo vi phạm và đọc nhật ký
+### Task 3: Báo cáo vi phạm và đọc nhật ký
 
 **Files kiểm thử** `backend/test/violations.e2e-spec.ts` và `backend/test/reviews.e2e-spec.ts`.
 
@@ -76,7 +76,7 @@
 - [ ] Thêm schema với FK tới tin/đánh giá và ràng buộc mỗi báo cáo có đúng một đối tượng. Dùng lại điều kiện công khai của bước 1–2 và bảo đảm kiểm tra cùng thao tác ghi có thứ tự nhất quán khi tài nguyên bị ẩn đồng thời. Chuyển trạng thái và ghi audit trong một giao dịch. Chỉ admin đọc nhật ký và danh sách quản trị.
 - [ ] Chạy lại test theo bước trên và `npm run openapi:validate`. Commit `KAN-12: Them bao cao vi pham va nhat ky xu ly`.
 
-## Bước 4 · Sáu nhóm thống kê
+### Task 4: Sáu nhóm thống kê
 
 **Files kiểm thử** Thêm `backend/test/stats.e2e-spec.ts`, cập nhật `backend/test/listings.e2e-spec.ts` với trường hợp lưu lặp, bỏ lưu và lưu lại.
 
@@ -96,14 +96,14 @@
 - [ ] Thêm lịch sử lượt lưu, lời gọi ghi sự kiện cùng lần tạo favorite, và truy vấn thống kê theo bảng trên. Trả `null` cho trung bình khi không có mẫu. Kiểm tra count chatbot trên nguồn mẫu có cùng schema với KAN-13 khi đã bàn giao. Hiển thị trạng thái nguồn chưa sẵn sàng rõ ràng cho tới khi tích hợp thực.
 - [ ] Chạy lại e2e và `npm run openapi:validate`. Commit `KAN-12: Tong hop thong ke quan tri theo thoi gian`.
 
-## Bước 5 · Nối giao diện thật trong KAN-84
+### Task 5: Nối giao diện thật trong KAN-84
 
 - [ ] Trên `develop` đã có Roomie, nối form báo cáo và đánh giá vào API bước 2–3. Kiểm tra thành công, sai vai trò, lỗi trùng và tính lại điểm sao sau khi đọc lại dữ liệu.
 - [ ] Nối các màn hình admin vào chức năng báo cáo, ẩn nội dung, khóa/mở khóa và nhật ký. Dùng enum API `new`, `in_progress`, `resolved`. Dùng modal nhập lý do hiện có. Đọc lại dữ liệu theo kết quả server.
 - [ ] Nối `AdminAnalyticsPage.tsx` vào API thống kê. Hiển thị sáu nhóm, hai số mẫu, **Chưa có dữ liệu** khi kỳ rỗng và trạng thái riêng khi nguồn chatbot chưa sẵn sàng. Kiểm tra quyền hiển thị nút bằng thông tin vai trò từ cơ chế xác thực hiện có.
 - [ ] Chạy `npm run build` và `npm run lint` trong `frontend`, kiểm tra tay với backend test theo vai trò. Commit `KAN-84: Noi giao dien quan tri va danh gia voi API`.
 
-## Bước 6 · Nghiệm thu KAN-40
+### Task 6: Nghiệm thu KAN-40
 
 - [ ] Trong `backend`, chạy `npm run db:generate`, `npm run db:deploy:test` trên DB test riêng, `npm run build`, `npm run lint`, `npm run openapi:validate`, `npm run test:e2e`. Ghi commit, lệnh và kết quả thực tế vào phần bằng chứng.
 - [ ] Dùng chủ trọ A, chủ trọ B, sinh viên và admin mẫu. Kiểm tra URL chi tiết và liên hệ đã lưu, phiên JWT trước và sau mở khóa, tìm kiếm và bản đồ, đánh giá bị ẩn, hai nhánh kết thúc báo cáo và audit. Đối chiếu đủ sáu nhóm thống kê với fixture.

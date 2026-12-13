@@ -317,6 +317,85 @@ paths:
         '400': { $ref: '#/components/responses/ValidationError' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { description: Phiên bản không còn chờ duyệt }
+  /admin/accounts/{accountId}/lock:
+    post:
+      summary: "Khóa tài khoản và vô hiệu hóa phiên"
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {"name":"accountId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","required":["reason"],"properties":{"reason":{"type":"string","minLength":1,"maxLength":2000}}}
+      responses:
+        "201":
+          description: Thành công
+          content:
+            application/json:
+              schema: {"type":"object","required":["id","status"],"properties":{"id":{"type":"string"},"status":{"type":"string","enum":["active","locked"]}}}
+        "400":
+          description: Dữ liệu không hợp lệ
+        "401":
+          description: Yêu cầu xác thực
+        "403":
+          description: Sai quyền
+        "404":
+          description: Không tìm thấy tài nguyên
+        "409":
+          description: Xung đột trạng thái
+  /admin/accounts/{accountId}/unlock:
+    post:
+      summary: "Mở khóa tài khoản"
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {"name":"accountId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","required":["reason"],"properties":{"reason":{"type":"string","minLength":1,"maxLength":2000}}}
+      responses:
+        "201":
+          description: Thành công
+          content:
+            application/json:
+              schema: {"type":"object","required":["id","status"],"properties":{"id":{"type":"string"},"status":{"type":"string","enum":["active","locked"]}}}
+        "400":
+          description: Dữ liệu không hợp lệ
+        "401":
+          description: Yêu cầu xác thực
+        "403":
+          description: Sai quyền
+        "404":
+          description: Không tìm thấy tài nguyên
+        "409":
+          description: Xung đột trạng thái
+  /admin/listings/{listingId}/hide:
+    post:
+      summary: "Ẩn tin vi phạm"
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {"name":"listingId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","required":["reason"],"properties":{"reason":{"type":"string","minLength":1,"maxLength":2000}}}
+      responses:
+        "201":
+          description: Thành công
+          content:
+            application/json:
+              schema: {"type":"object","required":["id","hidden"],"properties":{"id":{"type":"string"},"hidden":{"type":"boolean"}}}
+        "400":
+          description: Dữ liệu không hợp lệ
+        "401":
+          description: Yêu cầu xác thực
+        "403":
+          description: Sai quyền
+        "404":
+          description: Không tìm thấy tài nguyên
 components:
   securitySchemes:
     bearerAuth:
