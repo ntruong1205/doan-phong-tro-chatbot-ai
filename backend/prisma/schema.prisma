@@ -25,7 +25,8 @@ model User {
 
   lockedAt       DateTime? @map("locked_at") @db.Timestamptz(3)
   sessionVersion Int       @default(0) @map("session_version")
-  handlingLogs   HandlingLog[]
+  handlingLogs      HandlingLog[]
+  violationReports  ViolationReport[]
   reviews        Review[]
   ownedListings  Listing[]       @relation("ListingOwner")
   moderationLogs ModerationLog[]
@@ -78,6 +79,7 @@ model Listing {
   owner     User             @relation("ListingOwner", fields: [ownerId], references: [id], onDelete: Restrict)
   versions  ListingVersion[]
   reviews   Review[]
+  violationReports ViolationReport[]
   favorites Favorite[]
   contactRequests ContactRequest[]
 
@@ -154,9 +156,37 @@ model Review {
   student   User      @relation(fields: [studentId], references: [id], onDelete: Restrict)
   listing   Listing   @relation(fields: [listingId], references: [id], onDelete: Cascade)
 
+  violationReports ViolationReport[]
+
   @@unique([studentId, listingId])
   @@index([listingId, createdAt(sort: Desc), id(sort: Desc)], map: "reviews_listing_created_at_idx")
   @@map("reviews")
+}
+
+enum ReportStatus {
+  new
+  in_progress
+  resolved
+
+  @@map("report_status")
+}
+
+model ViolationReport {
+  id          BigInt       @id @default(autoincrement())
+  reporterId  String       @map("reporter_id") @db.Uuid
+  listingId   BigInt?      @map("listing_id")
+  reviewId    BigInt?      @map("review_id")
+  reason      String
+  status      ReportStatus @default(new)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime     @default(now()) @map("updated_at") @db.Timestamptz(6)
+  reporter    User         @relation(fields: [reporterId], references: [id], onDelete: Restrict)
+  listing     Listing?     @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  review      Review?      @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt(sort: Desc), id(sort: Desc)], map: "violation_reports_status_created_at_idx")
+  @@index([createdAt(sort: Desc), id(sort: Desc)], map: "violation_reports_created_at_idx")
+  @@map("violation_reports")
 }
 
 model HandlingLog {

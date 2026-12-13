@@ -465,6 +465,152 @@ paths:
           description: Không tìm thấy tài nguyên
         "409":
           description: Xung đột trạng thái
+  /reports:
+    post:
+      summary: "Sinh viên báo cáo tin hoặc đánh giá công khai"
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","properties":{"targetType":{"type":"string","enum":["listing","review"]},"targetId":{"type":"string"},"reason":{"type":"string"}},"required":["targetType","targetId","reason"]}
+      responses:
+        "201":
+          description: Thành công
+          content:
+            application/json:
+              schema: {"type":"object","properties":{"id":{"type":"string"},"targetType":{"type":"string","enum":["listing","review"]},"targetId":{"type":"string"},"targetTitle":{"type":"string"},"reason":{"type":"string"},"status":{"type":"string","enum":["new","in_progress","resolved"]},"createdAt":{"type":"string"},"updatedAt":{"type":"string"}},"required":["id","targetType","targetId","targetTitle","reason","status","createdAt","updatedAt"]}
+        "400":
+          description: Dữ liệu không hợp lệ
+        "401":
+          description: Yêu cầu xác thực
+        "403":
+          description: Sai quyền
+        "404":
+          description: Không tìm thấy tài nguyên
+  /admin/reports:
+    get:
+      summary: "Danh sách báo cáo dành cho quản trị viên"
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {"name":"page","in":"query","schema":{"type":"integer","minimum":1,"maximum":100000}}
+        - {"name":"pageSize","in":"query","schema":{"type":"integer","minimum":1,"maximum":100}}
+        - {"name":"status","in":"query","schema":{"type":"string","enum":["new","in_progress","resolved"]}}
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema: {"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"targetType":{"type":"string","enum":["listing","review"]},"targetId":{"type":"string"},"targetTitle":{"type":"string"},"reason":{"type":"string"},"status":{"type":"string","enum":["new","in_progress","resolved"]},"createdAt":{"type":"string"},"updatedAt":{"type":"string"}},"required":["id","targetType","targetId","targetTitle","reason","status","createdAt","updatedAt"]}},"page":{"type":"integer"},"pageSize":{"type":"integer"},"total":{"type":"integer"}},"required":["items","page","pageSize","total"]}
+        "400":
+          description: Dữ liệu không hợp lệ
+        "401":
+          description: Yêu cầu xác thực
+        "403":
+          description: Sai quyền
+  /admin/reports/{reportId}/status:
+    patch:
+      summary: "Cập nhật báo cáo và ghi nhật ký"
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {"name":"reportId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","properties":{"status":{"type":"string","enum":["in_progress","resolved"]},"reason":{"type":"string"}},"required":["status","reason"]}
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema: {"type":"object","properties":{"id":{"type":"string"},"targetType":{"type":"string","enum":["listing","review"]},"targetId":{"type":"string"},"targetTitle":{"type":"string"},"reason":{"type":"string"},"status":{"type":"string","enum":["new","in_progress","resolved"]},"createdAt":{"type":"string"},"updatedAt":{"type":"string"}},"required":["id","targetType","targetId","targetTitle","reason","status","createdAt","updatedAt"]}
+        "400":
+          description: Dữ liệu không hợp lệ
+        "401":
+          description: Yêu cầu xác thực
+        "403":
+          description: Sai quyền
+        "404":
+          description: Không tìm thấy tài nguyên
+        "409":
+          description: Xung đột trạng thái
+  /admin/handling-log:
+    get:
+      summary: "Đọc nhật ký xử lý vi phạm"
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {"name":"page","in":"query","schema":{"type":"integer","minimum":1,"maximum":100000}}
+        - {"name":"pageSize","in":"query","schema":{"type":"integer","minimum":1,"maximum":100}}
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema: {"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"actorId":{"type":"string"},"action":{"type":"string"},"targetType":{"type":"string"},"targetId":{"type":"string"},"reason":{"type":"string"},"occurredAt":{"type":"string"}},"required":["id","actorId","action","targetType","targetId","reason","occurredAt"]}},"page":{"type":"integer"},"pageSize":{"type":"integer"},"total":{"type":"integer"}},"required":["items","page","pageSize","total"]}
+        "400":
+          description: Dữ liệu không hợp lệ
+        "401":
+          description: Yêu cầu xác thực
+        "403":
+          description: Sai quyền
+  /admin/accounts:
+    get:
+      summary: "Danh sách tài khoản phục vụ xử lý vi phạm"
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {"name":"page","in":"query","schema":{"type":"integer","minimum":1,"maximum":100000}}
+        - {"name":"pageSize","in":"query","schema":{"type":"integer","minimum":1,"maximum":100}}
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema: {"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"email":{"type":"string"},"role":{"type":"string"},"status":{"type":"string"},"createdAt":{"type":"string"}},"required":["id","email","role","status","createdAt"]}},"page":{"type":"integer"},"pageSize":{"type":"integer"},"total":{"type":"integer"}},"required":["items","page","pageSize","total"]}
+        "400":
+          description: Dữ liệu không hợp lệ
+        "401":
+          description: Yêu cầu xác thực
+        "403":
+          description: Sai quyền
+  /admin/listings:
+    get:
+      summary: "Danh sách tin phục vụ xử lý vi phạm"
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {"name":"page","in":"query","schema":{"type":"integer","minimum":1,"maximum":100000}}
+        - {"name":"pageSize","in":"query","schema":{"type":"integer","minimum":1,"maximum":100}}
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema: {"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"ownerId":{"type":"string"},"title":{"type":"string"},"status":{"type":"string"},"hidden":{"type":"boolean"},"available":{"type":"boolean"}},"required":["id","ownerId","title","status","hidden","available"]}},"page":{"type":"integer"},"pageSize":{"type":"integer"},"total":{"type":"integer"}},"required":["items","page","pageSize","total"]}
+        "400":
+          description: Dữ liệu không hợp lệ
+        "401":
+          description: Yêu cầu xác thực
+        "403":
+          description: Sai quyền
+  /admin/reviews:
+    get:
+      summary: "Danh sách đánh giá phục vụ xử lý vi phạm"
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {"name":"page","in":"query","schema":{"type":"integer","minimum":1,"maximum":100000}}
+        - {"name":"pageSize","in":"query","schema":{"type":"integer","minimum":1,"maximum":100}}
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema: {"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"listingId":{"type":"string"},"listingTitle":{"type":"string"},"rating":{"type":"integer"},"comment":{"type":"string"},"hidden":{"type":"boolean"},"createdAt":{"type":"string"}},"required":["id","listingId","listingTitle","rating","comment","hidden","createdAt"]}},"page":{"type":"integer"},"pageSize":{"type":"integer"},"total":{"type":"integer"}},"required":["items","page","pageSize","total"]}
+        "400":
+          description: Dữ liệu không hợp lệ
+        "401":
+          description: Yêu cầu xác thực
+        "403":
+          description: Sai quyền
 components:
   securitySchemes:
     bearerAuth:

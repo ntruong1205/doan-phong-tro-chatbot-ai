@@ -1,5 +1,5 @@
-import { Transform } from 'class-transformer';
-import { IsString, Length } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { IsIn, IsInt, IsOptional, IsString, Length, Max, Min } from 'class-validator';
 import { ApiError } from '../http/api-error';
 
 export class ReasonDto {
@@ -7,6 +7,39 @@ export class ReasonDto {
   @IsString()
   @Length(1, 2000)
   reason!: string;
+}
+
+export class CreateReportDto extends ReasonDto {
+  @IsIn(['listing', 'review'])
+  targetType!: 'listing' | 'review';
+
+  @IsString()
+  targetId!: string;
+}
+
+export class ChangeReportStatusDto extends ReasonDto {
+  @IsIn(['in_progress', 'resolved'])
+  status!: 'in_progress' | 'resolved';
+}
+
+export class PageDto {
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100000)
+  page = 1;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  pageSize = 25;
+}
+
+export class ReportQueryDto extends PageDto {
+  @IsOptional()
+  @IsIn(['new', 'in_progress', 'resolved'])
+  status?: 'new' | 'in_progress' | 'resolved';
 }
 
 export function parseResourceId(value: string): bigint {
