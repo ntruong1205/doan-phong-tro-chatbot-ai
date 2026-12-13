@@ -15,6 +15,8 @@ import {
 } from '../../components/student/PortalPrimitives'
 import type { PortalBlockState } from '../../components/student/PortalPrimitives'
 import { useAdminPreview } from '../../contexts/adminPreviewContextObject'
+import { useAdminCollection } from '../../hooks/useAdminCollection'
+import { adminService } from '../../services/adminService'
 import type { AdminAccountStatus, AdminUserRecord } from '../../types/admin'
 import { UserRole } from '../../types/api'
 import { getRoleLabel } from '../../utils/authHelpers'
@@ -56,7 +58,8 @@ export function AdminUsersPage() {
   const [detailUser, setDetailUser] = useState<AdminUserRecord | null>(null)
   const [lockTarget, setLockTarget] = useState<AdminUserRecord | null>(null)
 
-  const users = activePreview ? previewUsers : EMPTY_USERS
+  const live = useAdminCollection(Boolean(activePreview), adminService.listUsers, EMPTY_USERS)
+  const users = activePreview ? previewUsers : live.items
 
   const filtered = useMemo(() => {
     const q = keyword.trim().toLowerCase()
@@ -79,21 +82,26 @@ export function AdminUsersPage() {
   const safePage = Math.min(page, totalPages)
   const pagedUsers = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
 
-  const effectiveState: PortalBlockState | 'ready' = activePreview
-    ? filtered.length > 0
-      ? 'ready'
-      : 'empty'
-    : 'unavailable'
+  const effectiveState: PortalBlockState | 'ready' = !activePreview && live.status !== 'ready'
+    ? live.status
+    : filtered.length ? 'ready' : 'empty'
 
-  const handleLockUserPreview = (reason: string) => {
-    if (!activePreview || !lockTarget) return
+  const handleAccountLock = async (reason: string) => {
+    if (!lockTarget) return
     const target = lockTarget
-    setPreviewUsers((prev) =>
-      prev.map((u) => (u.id === target.id ? { ...u, status: 'locked', lockReason: reason } : u)),
-    )
+    const lock = target.status === 'active'
+    if (!activePreview) {
+      if (!live.accessToken) return
+      await adminService.setAccountLock(live.accessToken, target.id, lock, reason)
+      live.reload()
+    } else {
+      setPreviewUsers((prev) => prev.map((u) => u.id === target.id
+        ? { ...u, status: lock ? 'locked' : 'active', lockReason: lock ? reason : undefined } : u))
+    }
     setLockTarget(null)
-    setPreviewNotice(`Đã mô phỏng khóa tài khoản ${target.email}.`)
+    setPreviewNotice(`Đã ${lock ? 'khóa' : 'mở khóa'} tài khoản ${target.email}.`)
   }
+  const unlock = lockTarget?.status === 'locked'
 
   return (
     <div className="space-y-5">
@@ -104,6 +112,9 @@ export function AdminUsersPage() {
       />
 
       <AdminPreviewBanner show={Boolean(activePreview)} notice={previewNotice} />
+      {!activePreview && previewNotice && <p role="status" className="text-sm text-[#0F766E]">{previewNotice}</p>}
+      {effectiveState === 'loading' && <PortalStatusBlock state="loading" title="Đang tải dữ liệu" description="Vui lòng chờ." />}
+      {effectiveState === 'error' && <PortalStatusBlock state="error" title="Chưa tải được dữ liệu" description="Thử kết nối lại." onRetry={live.reload} />}
 
       <PortalContentCard compact>
         <div className="grid gap-3 md:grid-cols-[1.5fr_1fr_1fr]">
@@ -211,14 +222,14 @@ export function AdminUsersPage() {
                           <Eye className="h-3.5 w-3.5" />
                           <span>Chi tiết</span>
                         </button>
-                        {user.role !== UserRole.Admin && user.status === 'active' ? (
+                        {user.role !== UserRole.Admin ? (
                           <button
                             type="button"
                             onClick={() => setLockTarget(user)}
                             className="inline-flex h-8 items-center gap-1 rounded-[8px] bg-[#FEE2E2]/80 px-2.5 text-[12.5px] font-semibold text-[#B91C1C] hover:bg-[#FEE2E2]"
                           >
                             <Lock className="h-3.5 w-3.5" />
-                            <span>Khóa</span>
+                            <span>{user.status === 'locked' ? 'Mở khóa' : 'Khóa'}</span>
                           </button>
                         ) : null}
                       </div>
@@ -308,16 +319,16 @@ export function AdminUsersPage() {
 
       <ReasonActionModal
         open={Boolean(lockTarget)}
-        title="Khóa tài khoản vi phạm"
+        title={unlock ? 'Mở khóa tài khoản' : 'Khóa tài khoản vi phạm'}
         targetLabel={lockTarget?.email ?? ''}
-        reasonLabel="Lý do khóa tài khoản"
-        confirmTitle="Xác nhận khóa tài khoản này?"
-        confirmDescription="Tài khoản sẽ bị vô hiệu hóa quyền đăng nhập và thao tác trên hệ thống."
-        submitLabel="Khóa tài khoản"
-        unavailableMessage={
-          activePreview ? undefined : 'Chức năng khóa tài khoản hiện chưa khả dụng.'
-        }
-        onSubmit={activePreview ? handleLockUserPreview : undefined}
+        reasonLabel={unlock ? 'Lý do mở khóa tài khoản' : 'Lý do khóa tài khoản'}
+        confirmTitle={unlock ? 'Xác nhận mở khóa tài khoản này?' : 'Xác nhận khóa tài khoản này?'}
+        confirmDescription={unlock
+          ? 'Chủ tài khoản có thể đăng nhập lại. Các tin đủ điều kiện sẽ hiển thị trở lại.'
+          : 'Phiên đang dùng bị vô hiệu hóa. Toàn bộ tin công khai của chủ trọ sẽ tạm ngừng hiển thị.'}
+        submitLabel={unlock ? 'Mở khóa tài khoản' : 'Khóa tài khoản'}
+        tone={unlock ? 'primary' : 'danger'}
+        onSubmit={handleAccountLock}
         onClose={() => setLockTarget(null)}
       />
     </div>

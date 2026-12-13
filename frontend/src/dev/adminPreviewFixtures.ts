@@ -448,7 +448,7 @@ export const ADMIN_PREVIEW_FIXTURES: AdminPreviewFixtures = {
       reason: 'Ngôn từ thiếu chuẩn mực hoặc spam',
       description:
         'Nội dung đánh giá có chứa liên kết quảng cáo dịch vụ vận chuyển và số điện thoại bên thứ ba.',
-      status: 'processing',
+      status: 'in_progress',
       resolutionNote: 'Đang đối chiếu lịch sử tài khoản đánh giá và kiểm tra nội dung liên kết.',
       createdAt: '12/12/2026 · 17:40',
       updatedAt: '13/12/2026 · 08:15',
@@ -710,7 +710,7 @@ export const ADMIN_PREVIEW_FIXTURES: AdminPreviewFixtures = {
     {
       id: 'LOG-903',
       actor: 'quantri@roomie.vn',
-      action: 'lock_user',
+      action: 'lock_account',
       actionLabel: 'Khóa tài khoản',
       target: 'hoangnam.q7@gmail.com (USR-1081)',
       reason: 'Đăng thông tin giá thuê và phụ phí không đúng thực tế sau 2 lần nhắc nhở.',
