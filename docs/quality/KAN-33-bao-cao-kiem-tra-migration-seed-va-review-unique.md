@@ -10,7 +10,7 @@
 
 - Hai migration Prisma trên develop chạy từ database rỗng theo thứ tự và hoàn tất; chạy migrate deploy lần nữa báo không còn migration chờ. prisma generate thành công.
 - Script SQL mới kiểm tra các PK/FK/CHECK/UNIQUE hiện có, thử dữ liệu hợp lệ và các trường hợp vi phạm trong transaction; tất cả assertion hoàn tất, ROLLBACK, exit 0. Sau rollback còn 0 hàng fixture; catalog public có 9 PK, 8 FK, 18 CHECK và 4 UNIQUE constraints.
-- Không có bảng users thứ hai; không có bảng reviews. Schema hiện tích hợp không chứa bảng đánh giá, do đó không thể chạy trên schema này các ca tạo review lần đầu, review trùng, hai cặp account/listing khác nhau, rating không hợp lệ hoặc chính sách sửa review.
+- Schema tích hợp không có bảng users thứ hai hoặc reviews. Bộ SQL bổ sung trên schema SQL gốc KAN-32 đã kiểm tra review lần đầu, duplicate, hai cặp account/listing khác nhau, rating 0/6 và FK thiếu; kết quả này không áp dụng Prisma tích hợp.
 - KAN-28 đã thực thi SQL gốc KAN-32 trên PostgreSQL 17 với attachment có cùng SHA-256 ghi dưới đây: 001_up.sql và test.sql đều exit 0 ở phạm vi SQL gốc. Bằng chứng này kiểm tra schema cũ (ID BIGINT, bảng users, role owner), không chứng minh schema Prisma UUID hiện tại.
 - Chưa có seed KAN-29 để kiểm tra. Không tạo seed hoặc bảng nghiệp vụ thay nhóm Backend.
 - Kết quả DB không xác nhận phân quyền API, tính năng ứng dụng hoặc QA độc lập của KAN-89.
@@ -78,24 +78,36 @@ Script kiểm tra hiện diện các bảng KAN-73/76, vắng bảng tài khoả
 
 Giới hạn: đây là test constraint cho cấu trúc hiện có; không khẳng định tính đúng đắn phân quyền API, logic authorization theo role, mã hóa contact_encrypted, hay mọi quy tắc nghiệp vụ chưa được chốt.
 
-## 6. Bảng T33-01 đến T33-12
+### 5.3 Kiểm tra bổ sung trên SQL gốc KAN-32
 
-Quy ước: **PASS** chỉ cho đúng phạm vi đã chạy; **PARTIAL** nghĩa là có bằng chứng nhưng chưa bao phủ đủ tiêu chí; **BLOCKED** nghĩa là thiếu sản phẩm/điều kiện để thực hiện. Không có trạng thái nào là nghiệm thu Jira.
+- PostgreSQL 17.12 cô lập, container kan33-remed01-pg17-v2, database kan33_original, không publish cổng. Chỉ dùng dữ liệu tổng hợp với email miền .invalid và transaction rollback.
+- Đã chạy attachment KAN-32 001_up.sql, attachment test.sql hiện có, sau đó chạy KAN-33-kiem-tra-review-sql-goc.sql trên schema KAN-32 gốc. Cả ba lệnh psql -v ON_ERROR_STOP=1 exit 0. 001_up tạo 14 bảng, 3 index và 1 function; test.sql chạy DO/ROLLBACK; script bổ sung ghi NOTICE PASS cho từng assertion.
+- Kết quả sau rollback: users=0, reviews=0, listings=0. Container được dừng và tự xóa.
+- Raw output/exit code: [evidence/KAN-33-KAN32-original-SQL-review.txt](evidence/KAN-33-KAN32-original-SQL-review.txt). Script: [KAN-33-kiem-tra-review-sql-goc.sql](KAN-33-kiem-tra-review-sql-goc.sql).
+- Hashes: 001_up.sql `CBBDF3F82AE064484A4D621F94C6DDF2DB34F14990254A1ED3DA7C9A3593869F`; test.sql `8EDBFF14C80D7F515B3AAED7C040D19C2AC7AF4B0478EA14386D47BBECE76758`; script bổ sung `D26A18C70790F2A2A584E71C32EC3C98E254EFF36DBDAF37575A5D8AF3623AC3`.
+- Phạm vi rõ ràng: đây chứng minh rule của KAN-32 SQL gốc (users BIGINT), không chứng minh reviews trên Prisma/KAN-73/76 UUID.
+
+## 6. Bảng truy vết T33-01 đến T33-12 và test bổ sung T33-13 đến T33-15
+
+Các mô tả T33-01–T33-12 giữ nguyên ý nghĩa trong báo cáo gốc. T33-13–T33-15 là test bổ sung; mapping được ghi ngay trong cột kết quả. **PASS** chỉ áp dụng đúng schema/phạm vi đã chạy; **PARTIAL** là chưa bao phủ đủ tiêu chí; **BLOCKED** là thiếu sản phẩm/điều kiện. Không có trạng thái nào là nghiệm thu Jira.
 
 | Mã | Nội dung | Kết quả thực tế trên lượt này và bằng chứng | Trạng thái |
 |---|---|---|---|
-| T33-01 | Inventory source, migration, hướng dẫn DB và đầu vào | HEAD 28d31b4; tìm thấy Prisma schema và 2 migration KAN-73/76; xác nhận chưa có seed KAN-29/reviews ở source. PostgreSQL 17 cô lập sẵn sàng. | **PASS** — inventory tại mục 2 |
-| T33-02 | Đối chiếu thiết kế/schema tích hợp với SQL KAN-32 | Đã lập bảng chuyển đổi users BIGINT/owner sang nguoi_dung UUID/landlord, xác định nhóm bảng thiếu ngoài KAN-76 và review chưa tích hợp. Chưa có ERD được duyệt để đối chiếu đầy đủ thiết kế. | **PARTIAL** — mục 3 |
-| T33-03 | Migration từ database rỗng | Hai Prisma migration được áp dụng theo thứ tự trên DB PostgreSQL 17 rỗng, exit 0; catalog ghi 2 migration hoàn tất. | **PASS** — mục 5.1 |
-| T33-04 | Rerun/downgrade migration | Rerun db:deploy:test exit 0, không có migration chờ. Downgrade chưa chạy; 001_down.sql KAN-32 không áp dụng schema tích hợp và có thể xóa bảng users. | **PARTIAL** — rerun đạt; rollback chưa kiểm tra và không chạy script nguy hiểm |
-| T33-05 | Seed KAN-29 và dữ liệu mẫu của dự án | Không có seed KAN-29 trong source đầu vào; chỉ dùng fixture tạm trong transaction tự rollback. | **BLOCKED** — cần seed KAN-29 và hướng dẫn target DB test |
-| T33-06 | Chạy bộ fixture/test SQL KAN-32 gốc | KAN-28 mục 12 có bằng chứng 001_up.sql và test.sql exit 0 với đúng hashes. Ca review hợp lệ đầu tiên và duplicate trong test.sql thuộc schema gốc KAN-32. | **PASS — chỉ SQL KAN-32 gốc**, không áp dụng schema KAN-73/76 |
-| T33-07 | PK/FK/CHECK/UNIQUE và dữ liệu bất hợp lệ trên schema tích hợp | Script mới kiểm tra catalog, fixture hợp lệ và các vi phạm PK/FK/CHECK/UNIQUE nêu tại mục 5.2; exit 0, rollback; 0 fixture còn lại. | **PASS — phạm vi assertion đã nêu** |
-| T33-08 | Review hợp lệ đầu tiên (student A, listing X) | SQL gốc KAN-32 test.sql đã insert review đầu tiên thành công trong transaction rollback (bằng chứng KAN-28 mục 12). Không thể lặp trên Prisma schema tích hợp vì không có reviews. | **PARTIAL — SQL gốc đạt; integrated BLOCKED** |
-| T33-09 | Chặn review thứ hai cùng student/listing | SQL gốc KAN-32 test.sql đã xác nhận unique violation cho cặp trùng (bằng chứng KAN-28 mục 12). Chưa có bằng chứng trên schema tích hợp do thiếu reviews. | **PARTIAL — SQL gốc đạt; integrated BLOCKED** |
-| T33-10 | Chấp nhận cặp khác student/listing | test.sql gốc không kiểm ma trận hai cặp khác; schema tích hợp không có reviews. Chưa có dữ liệu thực tế chứng minh các cặp (B,X) và (A,Y) được chấp nhận. | **BLOCKED** |
-| T33-11 | Rating ngoài 1–5 và hành vi sửa review | SQL KAN-32 có CHECK rating BETWEEN 1 AND 5, nhưng attachment test.sql không thử rating invalid. Prisma schema tích hợp không có bảng review; chính sách sửa review cũng chưa được kiểm tra/chốt. | **BLOCKED** |
-| T33-12 | Phân quyền API theo vai trò/quyền sở hữu | npm test được chạy lại trên commit nền với DB test cô lập: build thành công, 4 suite/26 test đạt, gồm auth/authorization và listing. Đây là test của source hiện có, không phải QA độc lập KAN-89. | **PASS — phạm vi suite API hiện có** |
+| T33-01 | Đầu vào migration và hướng dẫn DB | Candidate source 28d31b4 có Prisma schema, hai migration KAN-73/76, test config/hướng dẫn test; KAN-32 attachments và DB PostgreSQL 17 cô lập được kiểm tra. | **PASS** — inventory mục 2, 5 |
+| T33-02 | Migration từ CSDL thử nghiệm rỗng | Prisma KAN-73/76 được migrate từ DB rỗng (mục 5.1); SQL gốc KAN-32 001_up.sql chạy từ DB rỗng trong lượt remed (mục 5.3). | **PASS** — hai schema được báo cáo tách biệt |
+| T33-03 | Bảng, PK, FK và constraint sau migration | Đã xác minh object/constraint của Prisma tích hợp trong mục 5.1/5.2 và tạo được 14 bảng, 3 index, 1 function trên SQL KAN-32 gốc. Chưa có ERD được duyệt để kết luận toàn bộ cấu trúc khớp thiết kế. | **PARTIAL** — evidence tồn tại nhưng đối chiếu ERD còn thiếu |
+| T33-04 | Kiểm tra migration chạy lại/rollback | Prisma migrate deploy lần hai báo không còn migration chờ. Không chạy rollback; 001_down.sql KAN-32 có xóa users và không phải rollback của Prisma. | **PARTIAL** — rerun đạt, rollback chưa kiểm tra |
+| T33-05 | Seed dữ liệu mẫu | Không tìm thấy seed KAN-29; test.sql và fixture mới đều rollback, không thay thế seed dự án. | **BLOCKED** — chờ KAN-29 |
+| T33-06 | Review tĩnh fixture KAN-28 về dữ liệu nhạy cảm | KAN-28 fixture dùng email .invalid, mã T28/SAMPLE, placeholder; checklist cấm nạp DB chung/PII và không có secret dùng được. | **PASS — chỉ review tài liệu fixture**, không phải seed/DB dump |
+| T33-07 | Khóa ngoại và dữ liệu invalid | Prisma schema: orphan listing owner/image bị FK chặn; giá/diện tích/version/toạ độ/lý do từ chối invalid bị CHECK chặn. SQL gốc bổ sung kiểm FK student/listing vắng (T33-15). | **PASS — các assertion đã chạy**, không bao quát toàn bộ miền |
+| T33-08 | Đánh giá hợp lệ đầu tiên account A → room X | T33-13-A chèn thành công trên SQL KAN-32 gốc; fixture rollback. Prisma tích hợp không có reviews. | **PASS — KAN-32 gốc; BLOCKED — Prisma tích hợp** |
+| T33-09 | Đánh giá thứ hai cùng account A → room X | T33-13-B xác nhận UNIQUE từ chối duplicate trên SQL KAN-32 gốc. Prisma tích hợp không có reviews. | **PASS — KAN-32 gốc; BLOCKED — Prisma tích hợp** |
+| T33-10 | Tài khoản B → room X và account A → room Y | T33-13-C và T33-13-D đều được chấp nhận trên SQL KAN-32 gốc; tổng số review hợp lệ là 3. Prisma tích hợp không có reviews. | **PASS — KAN-32 gốc; BLOCKED — Prisma tích hợp** |
+| T33-11 | Hành vi sửa đánh giá hiện có | Không có review table ở Prisma tích hợp; SQL gốc không định nghĩa/kiểm thử policy sửa review. | **BLOCKED** — cần schema và policy được PO/Leader chốt |
+| T33-12 | Quyền sở hữu/role ở API | Suite Backend trên source commit 28d31b4 đã chạy ở lượt KAN-33 trước: 4 suite, 26/26 đạt. Source không đổi; remed này không chạy lại Backend suite theo ràng buộc. Không thay QA độc lập KAN-89. | **PASS — tái sử dụng bằng chứng cùng SHA** |
+| T33-13 | Bổ sung: ma trận review lần đầu/duplicate/cặp khác | SQL KAN-32 gốc: A-X lần đầu PASS; duplicate A-X bị UNIQUE chặn PASS; B-X PASS; A-Y PASS; đúng 3 review hợp lệ. | **PASS — PostgreSQL 17 cô lập** |
+| T33-14 | Bổ sung: rating ngoài miền | SQL KAN-32 gốc: rating 0 và 6 đều bị CHECK chặn. | **PASS — PostgreSQL 17 cô lập** |
+| T33-15 | Bổ sung: FK review thiếu student/listing | SQL KAN-32 gốc: student không tồn tại và listing không tồn tại đều bị FK chặn. | **PASS — PostgreSQL 17 cô lập** |
 
 ## 7. Blocker và việc cần tiếp tục
 
@@ -103,10 +115,22 @@ Quy ước: **PASS** chỉ cho đúng phạm vi đã chạy; **PARTIAL** nghĩa 
 2. **Reviews:** cần người phụ trách schema/Leader xác nhận thiết kế và tích hợp reviews bằng task/migration được duyệt. KAN-33 không tự thêm model/table. Sau khi bàn giao, chạy lần lượt review hợp lệ đầu tiên; duplicate cùng student/listing phải bị DB chặn; (B,X) và (A,Y) được chấp nhận; rating ngoài 1–5 bị chặn; hành vi sửa review theo policy đã chốt.
 3. **KAN-32:** thống nhất hồ sơ mapping SQL gốc ↔ Prisma tích hợp và định trách nhiệm đưa các bảng favorites, contact_requests, reports, chat_sessions, chat_logs vào backlog/schema owner tương ứng.
 4. **PO/Leader:** xác nhận scope unique review, cách xử lý review ẩn/xóa/sửa, chính sách rollback/recovery và liệu ngưỡng hoàn tất KAN-33 đòi kiểm tra review trên đúng schema sản phẩm hay chấp nhận phụ thuộc task schema.
-5. Chạy lại toàn bộ T33-05 và T33-08–T33-11 trên commit/schema mới khi blocker được giải quyết; ghi lại commit/hash đầu vào mới. Không suy ra PASS từ test SQL gốc hoặc test API.
+5. Khi blocker được giải quyết, chạy T33-05 trên seed KAN-29 và chạy T33-08–T33-11 trên schema tích hợp mới; ghi commit/hash đầu vào. Kết quả T33-13–T33-15 chỉ là bổ sung cho SQL gốc KAN-32, không thay các ca tích hợp.
 
-## 8. Kết luận và quyền nghiệm thu
+## 8. Kết quả khắc phục sau review — KAN-33-REMED-01
+
+PR #4 hiện không có review comments/threads gắn nhãn F01–F03. Để báo cáo nhất quán với yêu cầu remed, các finding dưới đây được ánh xạ theo ba nhóm việc được giao trong prompt:
+
+| Finding | Vấn đề cần xử lý | Kết quả | Căn cứ |
+|---|---|---|---|
+| F01 | Khôi phục traceability và không đổi ý nghĩa T33-01–T33-12 | **RESOLVED** | Mục 6 trả lại tên/ý nghĩa mã gốc; chỉ ca bổ sung được cấp T33-13–T33-15, có mapping qua lại tới T33-08–T33-10. |
+| F02 | Bổ sung kiểm thử review trên SQL KAN-32 gốc | **PARTIAL** | T33-13–T33-15 chạy PASS trên PostgreSQL 17 cô lập. Reviews vẫn BLOCKED trên schema Prisma tích hợp do bảng chưa được bàn giao; không thêm schema sản phẩm. |
+| F03 | Lưu raw output, exit code và hash đầu vào, cập nhật báo cáo | **RESOLVED** | Raw output và exit code ở evidence/KAN-33-KAN32-original-SQL-review.txt; các SHA-256 của attachments và script mới được lưu trong cùng evidence. |
+
+Nếu Leader cung cấp nhãn/nội dung F01–F03 chính thức khác, cần map lại mã finding theo review đó; các kết quả chạy và mapping test case phía trên vẫn được giữ nguyên.
+
+## 9. Kết luận và quyền nghiệm thu
 
 Kết quả KAN-33 hiện là **PARTIAL**: đã xác minh migration Prisma từ DB PostgreSQL 17 rỗng, rerun, và các ràng buộc hiện diện trong phạm vi KAN-73/76. Chưa xác minh seed KAN-29 và đánh giá duy nhất/rating trên schema tích hợp vì các cấu trúc đó chưa có. KAN-33 không tạo issue Jira, không đổi trạng thái Jira và không tự quyết định nghiệm thu. PO/đại diện được giao quyết định nghiệm thu sau khi xem bằng chứng và xử lý các blocker.
 
-**Tóm tắt để người phụ trách Jira tham khảo:** KAN-33 kiểm tra trên develop 28d31b4105f01c503558ee826ae9921667eaf117, PostgreSQL 17.12 cô lập. Prisma generate, migrate từ DB rỗng, script constraint PK/FK/CHECK/UNIQUE và deploy lần hai đều exit 0; fixture được rollback. Không có bảng reviews hoặc seed KAN-29; test review/rating trên schema tích hợp tiếp tục BLOCKED. Bằng chứng KAN-28 SQL gốc KAN-32 được tái sử dụng riêng theo đúng hash, không đại diện schema UUID KAN-73/76. Báo cáo: docs/quality/KAN-33-bao-cao-kiem-tra-migration-seed-va-review-unique.md.
+**Tóm tắt để người phụ trách Jira tham khảo:** KAN-33 kiểm tra source develop 28d31b4105f01c503558ee826ae9921667eaf117. Prisma migrations và constraint KAN-73/76 có bằng chứng PostgreSQL 17 cô lập; bộ test bổ sung review/rating/FK chạy PASS trên SQL KAN-32 gốc với hash đầu vào đã ghi. Seed KAN-29 và reviews trên Prisma tích hợp tiếp tục BLOCKED. Kết quả SQL gốc không đại diện schema UUID KAN-73/76. Báo cáo: docs/quality/KAN-33-bao-cao-kiem-tra-migration-seed-va-review-unique.md.
