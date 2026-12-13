@@ -1,6 +1,6 @@
 # KAN-28 — Bộ dữ liệu giả và kiểm thử cơ sở dữ liệu
 
-**Trạng thái:** Bộ chuẩn bị kiểm thử đã đối chiếu tĩnh; SQL gốc KAN-32 và test đính kèm đã được chạy riêng (mục 12). Các test DBT trong bộ này chưa chạy. Đề nghị Leader/QA review.
+**Trạng thái:** Đã chạy SQL gốc KAN-32 và kiểm tra tích hợp migration/API KAN-73/76 trên PostgreSQL riêng (mục 12–13). Bộ DBT-01–20 chưa được thực hiện đầy đủ; đề nghị Leader review phạm vi nghiệm thu.
 **Cập nhật đối chiếu:** 13/12/2026, `develop` tại `28d31b4105f01c503558ee826ae9921667eaf117`.
 **Ngày:** 12/12/2026
 **Mục đích:** Chuẩn bị fixture giả, checklist và test case để QA dùng khi Backend bàn giao schema.
@@ -262,3 +262,15 @@ KAN-28 đã chuẩn bị fixture logic giả, 19 checklist và 20 test case cùn
 | Migration Prisma KAN-73 + KAN-76, API và review unique trên schema tích hợp | Chưa chạy trong lượt KAN-28 | KAN-76 chưa tích hợp bảng reviews. Cần QA đối chiếu và chạy riêng trên commit thực tế. |
 
 Lệnh: `Get-Content -Raw -Encoding UTF8 <file> | docker exec -i kan28-qa-isolated psql -U postgres -d kan28_test -v ON_ERROR_STOP=1`. Hai file dùng đúng hash trên. Kết quả là kiểm tra độc lập ở phạm vi SQL gốc, không xác nhận review unique trên schema tích hợp hay các test DBT-01–20 đã đạt. Các test trong mục 5 vẫn được giữ nguyên trạng thái Chưa chạy để tránh gán nhầm dữ liệu/phiên bản. Chưa sửa hoặc chuyển trạng thái Jira.
+
+
+## 13. Kiểm tra tích hợp KAN-73/76 — 13/12/2026
+
+Nền source: `develop` commit `28d31b4105f01c503558ee826ae9921667eaf117`, nhánh tài liệu `34ab51c`; PostgreSQL 17 container riêng, database rỗng, chỉ mở cổng loopback, dữ liệu test giả. Container đã dừng và tự xóa. Node v24.14.0.
+
+- `npm run db:generate`: thành công. `npm run db:deploy:test`: thành công, áp dụng lần lượt `20261213000000_init_nguoi_dung` và `20261213010000_listing_moderation` trên database rỗng. Đây là bằng chứng một lần khởi tạo sạch, chưa kiểm tra khởi tạo lần hai.
+- `npm test`: build thành công; 4 suite, 26/26 test đạt, không có test bỏ qua trong báo cáo. Suite listing kiểm tra quyền chủ sở hữu/vai trò, phiên bản duyệt công khai, ràng buộc CSDL, nhật ký duyệt và rollback khi ghi audit thất bại; suite auth/authorization kiểm tra token và phân quyền. Đây là kiểm tra bộ test hiện có, không phải chạy đầy đủ fixture hay từng bước DBT-01–20.
+- DBT-01 và DBT-14/20 có **bằng chứng một phần** tương ứng migration và API; chưa đánh Đạt toàn bộ vì các điều kiện còn lại của từng ca chưa được kiểm đủ. DBT-17 yêu cầu audit report, không đồng nhất với audit duyệt listing đã kiểm tra.
+- Các ca review, favorite, report trên schema tích hợp chưa thể chạy vì các bảng tương ứng chưa được tích hợp; seed KAN-29, tái lập DB thứ hai, EXPLAIN và các quy tắc retention chưa được kiểm tra. Các trạng thái trong bảng mục 5 phản ánh từng test case đầy đủ, không tự chuyển Đạt từ suite liên quan.
+
+**Quyết định:** KAN-28 đã có checklist/test case và bằng chứng bổ sung; Leader cần xác nhận phạm vi nghiệm thu của task chuẩn bị kiểm thử so với các ca phụ thuộc task khác. Không tự khẳng định toàn bộ 20 ca đã đạt.
