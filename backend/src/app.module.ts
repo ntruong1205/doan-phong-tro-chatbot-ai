@@ -4,5 +4,7 @@ import { ListingsModule } from './listings/listings.module';
 
 import { ViolationsModule } from './violations/violations.module';
 
-@Module({ imports: [AuthModule, ListingsModule, ViolationsModule] })
+import { ReviewsModule } from './reviews/reviews.module';
+
+@Module({ imports: [AuthModule, ListingsModule, ViolationsModule, ReviewsModule] })
 export class AppModule {}

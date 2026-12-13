@@ -396,6 +396,75 @@ paths:
           description: Sai quyền
         "404":
           description: Không tìm thấy tài nguyên
+  /listings/{listingId}/reviews:
+    get:
+      summary: "Xem đánh giá công khai và điểm trung bình"
+      security: []
+      parameters:
+        - {"name":"listingId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$"}}
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema: {"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"listingId":{"type":"string"},"rating":{"type":"integer","minimum":1,"maximum":5},"comment":{"type":"string"},"createdAt":{"type":"string","format":"date-time"}},"required":["id","listingId","rating","comment","createdAt"]}},"averageRating":{"type":"number","nullable":true},"sampleSize":{"type":"integer"}},"required":["items","averageRating","sampleSize"]}
+        "400":
+          description: Dữ liệu không hợp lệ
+        "404":
+          description: Không tìm thấy tài nguyên
+    post:
+      summary: "Sinh viên đánh giá phòng một lần"
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {"name":"listingId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","properties":{"rating":{"type":"integer","minimum":1,"maximum":5},"comment":{"type":"string","minLength":1,"maxLength":2000}},"required":["rating","comment"]}
+      responses:
+        "201":
+          description: Thành công
+          content:
+            application/json:
+              schema: {"type":"object","properties":{"id":{"type":"string"},"listingId":{"type":"string"},"rating":{"type":"integer","minimum":1,"maximum":5},"comment":{"type":"string"},"createdAt":{"type":"string","format":"date-time"}},"required":["id","listingId","rating","comment","createdAt"]}
+        "400":
+          description: Dữ liệu không hợp lệ
+        "401":
+          description: Yêu cầu xác thực
+        "403":
+          description: Sai quyền
+        "404":
+          description: Không tìm thấy tài nguyên
+        "409":
+          description: Xung đột trạng thái
+  /admin/reviews/{reviewId}/hide:
+    post:
+      summary: "Quản trị viên ẩn đánh giá và ghi nhật ký"
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {"name":"reviewId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","required":["reason"],"properties":{"reason":{"type":"string","minLength":1,"maxLength":2000}}}
+      responses:
+        "201":
+          description: Thành công
+          content:
+            application/json:
+              schema: {"type":"object","properties":{"id":{"type":"string"},"hidden":{"type":"boolean"}},"required":["id","hidden"]}
+        "400":
+          description: Dữ liệu không hợp lệ
+        "401":
+          description: Yêu cầu xác thực
+        "403":
+          description: Sai quyền
+        "404":
+          description: Không tìm thấy tài nguyên
+        "409":
+          description: Xung đột trạng thái
 components:
   securitySchemes:
     bearerAuth:
