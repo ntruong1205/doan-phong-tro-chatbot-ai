@@ -12,7 +12,8 @@ import {
   Search,
   X,
 } from 'lucide-react'
-import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet'
+import { RoomieTiles } from './RoomieTiles'
+import { MapContainer, Marker, Popup, useMap, useMapEvents } from 'react-leaflet'
 import { Link } from 'react-router-dom'
 import type { Listing } from '../../types/api'
 import { formatRentVnd, formatSizeM2 } from '../../utils/format'
@@ -459,13 +460,7 @@ export function RoomMap({
         scrollWheelZoom
         className="roomie-leaflet-container h-full w-full"
       >
-        <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          eventHandlers={{
-            tileerror: () => setTileError(true),
-          }}
-        />
+        <RoomieTiles onError={setTileError} />
 
         <MapInnerLayer
           markers={markers}

@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import { AlertCircle, Compass, MapPin, Minus, Plus, Trash2 } from 'lucide-react'
-import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from 'react-leaflet'
+import { RoomieTiles } from './RoomieTiles'
+import { MapContainer, Marker, useMap, useMapEvents } from 'react-leaflet'
 
 interface LocationPickerMapProps {
   latitude: number | null
@@ -76,13 +77,7 @@ export function LocationPickerMap({ latitude, longitude, onChange }: LocationPic
           scrollWheelZoom
           className="roomie-leaflet-container h-full w-full"
         >
-          <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-            eventHandlers={{
-              tileerror: () => setTileError(true),
-            }}
-          />
+          <RoomieTiles onError={setTileError} />
 
           <PickerEventsLayer
             onPick={handlePick}
