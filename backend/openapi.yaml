@@ -65,6 +65,15 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
   /me:
+    patch:
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [displayName], properties: { displayName: { type: string, minLength: 1, maxLength: 80 } } }
+      responses:
+        '200': { description: Hồ sơ đã cập nhật }
     get:
       operationId: me
       summary: Lấy mã và vai trò tài khoản hiện tại
@@ -684,6 +693,8 @@ paths:
     patch: {"summary":"Ẩn vi phạm","security":[{"bearerAuth":[]}],"parameters":[{"in":"path","name":"id","required":true,"schema":{"type":"string"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["hidden","reason"],"properties":{"hidden":{"type":"boolean","enum":[true]},"reason":{"type":"string"}}}}}},"responses":{"200":{"description":"Ẩn vi phạm","content":{"application/json":{"schema":{"type":"object"}}}}}}
   /admin/listings/{id}:
     patch: {"summary":"Ẩn vi phạm","security":[{"bearerAuth":[]}],"parameters":[{"in":"path","name":"id","required":true,"schema":{"type":"string"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["hidden","reason"],"properties":{"hidden":{"type":"boolean","enum":[true]},"reason":{"type":"string"}}}}}},"responses":{"200":{"description":"Ẩn vi phạm","content":{"application/json":{"schema":{"type":"object"}}}}}}
+  /me/password:
+    patch: {"summary":"Đổi mật khẩu và thu hồi phiên","security":[{"bearerAuth":[]}],"parameters":[],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["currentPassword","newPassword"],"properties":{"currentPassword":{"type":"string"},"newPassword":{"type":"string"}}}}}},"responses":{"200":{"description":"Đổi mật khẩu và thu hồi phiên","content":{"application/json":{"schema":{"type":"object"}}}}}}
 components:
   securitySchemes:
     bearerAuth:

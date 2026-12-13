@@ -17,6 +17,7 @@ enum Role {
 }
 
 model User {
+  displayName String? @map("display_name") @db.VarChar(80)
   id           String   @id @default(uuid()) @map("ma_nguoidung") @db.Uuid
   email        String   @unique
   passwordHash String   @map("matkhau")
