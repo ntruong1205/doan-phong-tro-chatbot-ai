@@ -42,4 +42,3 @@ BEGIN
 END $$;
 EXPLAIN SELECT * FROM search_rooms(1,2500000,3000000,ARRAY[1,2]::bigint[]);
 ROLLBACK;
-
