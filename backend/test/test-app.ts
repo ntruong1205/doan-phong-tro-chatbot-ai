@@ -29,6 +29,7 @@ export async function createTestApp(controllers: Type<unknown>[] = []) {
     email: (name: string) => prefix + '-' + name + '@example.invalid',
     async close() {
       try {
+        await pool.query('DELETE FROM listings WHERE owner_id IN (SELECT ma_nguoidung FROM nguoi_dung WHERE email LIKE $1)', [prefix + '-%']);
         await pool.query('DELETE FROM nguoi_dung WHERE email LIKE $1', [prefix + '-%']);
       } finally {
         try {
