@@ -92,6 +92,8 @@ export class ListingsService {
       return await this.prisma.$transaction(async (tx) => {
         const owned = await tx.$queryRaw<Array<{ id: bigint }>>`SELECT id FROM listings WHERE id=${listingId} AND owner_id=${ownerId}::uuid FOR UPDATE`;
         if (!owned.length) throw new ApiError(404, 'LISTING_NOT_FOUND', 'Không tìm thấy tin đăng.');
+        // Serialize edits with moderation before reading the current version state.
+        await tx.$queryRaw`SELECT id FROM listing_versions WHERE listing_id=${listingId} ORDER BY version_no DESC LIMIT 1 FOR UPDATE`;
         const listing = await tx.listing.findFirst({ where: { id: listingId, ownerId }, include: { versions: { orderBy: { versionNo: 'desc' }, take: 1, include: { images: { orderBy: { position: 'asc' } }, amenities: true } } } });
         if (!listing) throw new ApiError(404, 'LISTING_NOT_FOUND', 'Không tìm thấy tin đăng.');
         const current = listing.versions[0];

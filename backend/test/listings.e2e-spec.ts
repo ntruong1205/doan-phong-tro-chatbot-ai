@@ -75,6 +75,35 @@ describe('Listing management and moderation', () => {
     await app.get('/api/v1/listings').expect(200, []);
   });
 
+  it('rechecks the version after a concurrent approval before editing a critical field', async () => {
+    const app = request(fixture.app.getHttpServer());
+    const created = await app.post('/api/v1/listings').set(auth('owner-a')).send(input()).expect(201);
+    const { rows: [version] } = await fixture.pool.query('SELECT id FROM listing_versions WHERE listing_id=$1', [created.body.id]);
+    const client = await fixture.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query("UPDATE listing_versions SET status='approved' WHERE id=$1", [version.id]);
+      const pending = app.patch('/api/v1/listings/' + created.body.id).set(auth('owner-a')).send({ monthlyRentVnd: 3100000 }).then(result => result);
+      let waiting = false;
+      for (let attempt = 0; attempt < 100 && !waiting; attempt++) {
+        const result = await fixture.pool.query("SELECT 1 FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE '%listing_versions%' AND pid <> pg_backend_pid()");
+        waiting = result.rowCount! > 0;
+        if (!waiting) await new Promise(resolve => setTimeout(resolve, 50));
+      }
+      expect(waiting).toBe(true);
+      await client.query('COMMIT');
+      const response = await pending;
+      expect(response.status).toBe(200);
+      expect(response.body).toMatchObject({ status: 'pending_review', public: false, version: 2 });
+      await app.get('/api/v1/listings/' + created.body.id).expect(404);
+      const versions = await fixture.pool.query('SELECT status, monthly_rent_vnd FROM listing_versions WHERE listing_id=$1 ORDER BY version_no', [created.body.id]);
+      expect(versions.rows.map(row => [row.status, String(row.monthly_rent_vnd)])).toEqual([['approved', '2500000'], ['pending_review', '3100000']]);
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
+  });
+
   it('enforces ownership, role and reason; audit is atomic with moderation', async () => {
     const app = request(fixture.app.getHttpServer());
     const created = await app.post('/api/v1/listings').set(auth('owner-a')).send(input()).expect(201);
