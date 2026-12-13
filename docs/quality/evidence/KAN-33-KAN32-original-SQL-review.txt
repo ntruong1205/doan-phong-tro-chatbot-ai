@@ -1,0 +1,72 @@
+KAN-33-REMED-01 original KAN-32 SQL execution
+Image: postgres:17; database: kan33_original; disposable container; no published ports; synthetic fixtures only.
+Server version: 17.12 (Debian 17.12-1.pgdg13+1)
+
+===== BEGIN 001_up.sql =====
+BEGIN
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+CREATE FUNCTION
+COMMIT
+EXIT_CODE=0
+
+===== END 001_up.sql =====
+
+===== BEGIN test.sql =====
+BEGIN
+INSERT 0 2
+INSERT 0 2
+INSERT 0 2
+INSERT 0 8
+INSERT 0 8
+INSERT 0 1
+INSERT 0 8
+INSERT 0 3
+DO
+ROLLBACK
+EXIT_CODE=0
+===== END test.sql =====
+
+===== BEGIN KAN-33-kiem-tra-review-sql-goc.sql =====
+BEGIN
+INSERT 0 3
+INSERT 0 2
+NOTICE:  T33-13-A: PASS first review for student A/listing X accepted
+NOTICE:  T33-13-B: PASS duplicate student A/listing X rejected by UNIQUE
+NOTICE:  T33-13-C: PASS student B/listing X accepted
+NOTICE:  T33-13-D: PASS student A/listing Y accepted
+NOTICE:  T33-14-A: PASS rating 0 rejected by CHECK
+NOTICE:  T33-14-B: PASS rating 6 rejected by CHECK
+NOTICE:  T33-15-A: PASS missing student rejected by FK
+NOTICE:  T33-15-B: PASS missing listing rejected by FK
+DO
+NOTICE:  T33-13: PASS accepted review count is exactly 3
+ROLLBACK
+EXIT_CODE=0
+===== END KAN-33-kiem-tra-review-sql-goc.sql =====
+
+===== POST_ROLLBACK_COUNTS =====
+USERS=0
+REVIEWS=0
+LISTINGS=0
+EXIT_CODE=0
+
+Input and script hashes (SHA-256):
+001_up.sql CBBDF3F82AE064484A4D621F94C6DDF2DB34F14990254A1ED3DA7C9A3593869F
+test.sql 8EDBFF14C80D7F515B3AAED7C040D19C2AC7AF4B0478EA14386D47BBECE76758
+KAN-33-kiem-tra-review-sql-goc.sql D26A18C70790F2A2A584E71C32EC3C98E254EFF36DBDAF37575A5D8AF3623AC3
