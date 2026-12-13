@@ -39,7 +39,7 @@ API: `POST /listings`, `PATCH /listings/{id}`, `POST /listings/{id}/hide`, `PATC
 
 ## Bằng chứng chạy trên môi trường cô lập
 
-Đã dùng PostgreSQL 17 container dùng một lần tại `127.0.0.1:55433`, hai database cô lập `kan76_test` và `kan76_test_runner`, dữ liệu synthetic. Migration áp dụng thành công từ CSDL rỗng sau KAN-73. Lệnh cuối đã chạy: `npm run openapi:validate` (hợp lệ), `npm run build` (đạt), `npm run lint` (đạt), `npm test` (4 Jest suites / 25 tests đạt) và `git diff --check` (đạt). Test bao gồm quyền sở hữu, forged owner, tìm kiếm lọc kết hợp, public visibility/re-review, từ chối không lý do, audit, lỗi ghi audit rollback và hai yêu cầu duyệt cạnh tranh. Đây là test do người triển khai chạy, không thay QA độc lập KAN-89.
+Đã dùng PostgreSQL 17 container dùng một lần tại `127.0.0.1:55433`, hai database cô lập `kan76_test` và `kan76_test_runner`, dữ liệu synthetic. Migration áp dụng thành công từ CSDL rỗng sau KAN-73. Lệnh cuối đã chạy: `npm run openapi:validate` (hợp lệ), `npm run build` (đạt), `npm run lint` (đạt), `npm test` (4 Jest suites / 26 tests đạt) và `git diff --check` (đạt). Test bao gồm quyền sở hữu, forged owner, tìm kiếm lọc kết hợp, public visibility/re-review, từ chối không lý do, audit, lỗi ghi audit rollback, hai yêu cầu duyệt cạnh tranh, FK UUID và CHECK giá DB. Đây là test do người triển khai chạy, không thay QA độc lập KAN-89.
 
 ## Việc cần xác nhận
 

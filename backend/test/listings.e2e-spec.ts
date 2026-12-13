@@ -88,4 +88,15 @@ describe('Listing management and moderation', () => {
       await fixture.pool.query('DROP FUNCTION IF EXISTS fail_kan76_audit()');
     }
   });
+
+  it('keeps one KAN-73 account table and enforces listing database constraints', async () => {
+    const tables = await fixture.pool.query("SELECT to_regclass('public.users') AS old_users, to_regclass('public.nguoi_dung') AS current_users");
+    expect(tables.rows[0]).toEqual({ old_users: null, current_users: 'nguoi_dung' });
+    const created = await request(fixture.app.getHttpServer()).post('/api/v1/listings').set(auth('owner-a')).send(input()).expect(201);
+    const version = await fixture.pool.query('SELECT id FROM listing_versions WHERE listing_id=$1', [created.body.id]);
+    await expect(fixture.pool.query('UPDATE listing_versions SET monthly_rent_vnd=0 WHERE id=$1', [version.rows[0].id]))
+      .rejects.toMatchObject({ code: '23514' });
+    await expect(fixture.pool.query("INSERT INTO listings(owner_id) VALUES ('00000000-0000-0000-0000-000000000000')"))
+      .rejects.toMatchObject({ code: '23503' });
+  });
 });
