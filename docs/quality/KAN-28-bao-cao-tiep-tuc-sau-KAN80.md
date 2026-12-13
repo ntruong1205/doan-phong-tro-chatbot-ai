@@ -65,4 +65,6 @@ File [`KAN-28-kiem-thu-favorites-contact-KAN80.sql`](KAN-28-kiem-thu-favorites-c
 
 ## Git/readback
 
-PR #5 `KAN-28: Doi chieu va kiem thu co so du lieu` đang mở và chưa có approval/checks được báo cáo. Nhánh KAN-28 đã đồng bộ với `origin/develop` để giữ KAN-80 trong base và cập nhật các tài liệu/script; commit/push cập nhật sẽ được ghi trong bàn giao sau khi xác minh remote. Không thay đổi Jira hoặc file blocker KAN-76 chưa commit.
+Nhánh `docs/KAN-28-doi-chieu-csdl` đã đồng bộ với `origin/develop` bằng merge commit `b637152` và được cập nhật tài liệu/script bằng commit `6ac2489765f8f0d36ca6001e41e545d1ed34ce28`. Push xác nhận thành công; remote branch readback là `6ac2489765f8f0d36ca6001e41e545d1ed34ce28`.
+
+PR #5 `KAN-28: Doi chieu va kiem thu co so du lieu` đang `OPEN`, base `develop`, mergeable. Tại thời điểm kiểm tra chưa có review approval hoặc status checks được báo cáo. `origin/develop` vẫn ở `1117c3816e69b92aa2230899aa6c756bf288bf09`; tài liệu và test bổ sung đang trong PR, chưa được merge vào develop. Jira không được cập nhật. File blocker KAN-76 chưa commit được giữ nguyên.
