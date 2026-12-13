@@ -136,13 +136,6 @@ export function LandlordModerationPage() {
         />
       ) : null}
 
-      {effectiveState === 'unavailable' ? (
-        <PortalStatusBlock
-          state="unavailable"
-          title="Lịch sử kiểm duyệt đang được hoàn thiện"
-          description="Trạng thái duyệt và lý do từ chối từng tin sẽ hiển thị tại đây khi hệ thống hỗ trợ."
-        />
-      ) : null}
 
       {effectiveState === 'error' ? (
         <PortalStatusBlock

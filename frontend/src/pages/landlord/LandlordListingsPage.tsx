@@ -336,13 +336,6 @@ export function LandlordListingsPage() {
         />
       ) : null}
 
-      {effectiveState === 'unavailable' ? (
-        <PortalStatusBlock
-          state="unavailable"
-          title="Danh sách tin đăng đang được hoàn thiện"
-          description="Khi chức năng liệt kê tin của chủ trọ sẵn sàng, toàn bộ tin đăng của bạn sẽ hiển thị tại đây."
-        />
-      ) : null}
 
       {effectiveState === 'error' ? (
         <PortalStatusBlock
