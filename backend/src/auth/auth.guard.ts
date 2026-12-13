@@ -30,7 +30,7 @@ export class AuthGuard implements CanActivate {
       throw this.unauthenticated();
     }
 
-    let claims: { sub?: unknown; exp?: unknown };
+    let claims: { sub?: unknown; exp?: unknown; sessionVersion?: unknown };
     try {
       claims = await this.jwt.verifyAsync(token);
     } catch {
@@ -41,10 +41,10 @@ export class AuthGuard implements CanActivate {
     }
 
     const identity = await this.users.findIdentityById(claims.sub);
-    if (!identity) {
+    if (!identity || identity.lockedAt || identity.sessionVersion !== (claims.sessionVersion ?? 0)) {
       throw this.unauthenticated();
     }
-    request.user = identity;
+    request.user = { id: identity.id, role: identity.role };
     return true;
   }
 

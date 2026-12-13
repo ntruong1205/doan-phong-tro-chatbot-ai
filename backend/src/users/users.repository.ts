@@ -25,14 +25,16 @@ export class UsersRepository {
     }
   }
 
-  findByEmail(email: string): Promise<(AuthenticatedUser & { passwordHash: string }) | null> {
+  findByEmail(email: string) {
     return this.database.user.findUnique({
       where: { email },
-      select: { ...identityFields, passwordHash: true },
+      select: { ...identityFields, passwordHash: true, lockedAt: true, sessionVersion: true },
     });
   }
 
-  findIdentityById(id: string): Promise<AuthenticatedUser | null> {
-    return this.database.user.findUnique({ where: { id }, select: identityFields });
+  findIdentityById(id: string) {
+    return this.database.user.findUnique({
+      where: { id }, select: { ...identityFields, lockedAt: true, sessionVersion: true },
+    });
   }
 }

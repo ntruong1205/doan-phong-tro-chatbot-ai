@@ -39,12 +39,12 @@ export class AuthService implements OnModuleInit {
   async login(input: LoginDto): Promise<LoginResult> {
     const account = await this.users.findByEmail(input.email);
     const valid = await this.passwords.verify(account?.passwordHash ?? this.dummyHash, input.password);
-    if (!account || !valid) {
+    if (!account || !valid || account.lockedAt) {
       throw new ApiError(401, 'INVALID_CREDENTIALS', 'Email hoặc mật khẩu không đúng.');
     }
 
     return {
-      accessToken: await this.jwt.signAsync({ sub: account.id }),
+      accessToken: await this.jwt.signAsync({ sub: account.id, sessionVersion: account.sessionVersion }),
       tokenType: 'Bearer',
       expiresIn: this.expiresIn,
       user: { id: account.id, role: account.role },

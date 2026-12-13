@@ -49,6 +49,7 @@ export interface AdminListingRecord {
   status: ListingStatus
   hidden: boolean
   available: boolean
+  public?: boolean
   title: string
   description: string
   area?: { id: string; code: string; name: string }
@@ -77,15 +78,16 @@ export interface AdminUserRecord {
 }
 
 export type AdminReportTarget = 'listing' | 'review'
-export type AdminReportStatus = 'new' | 'processing' | 'resolved'
+export type AdminReportStatus = 'new' | 'in_progress' | 'resolved'
 
 export interface AdminReportRecord {
   id: string
   targetType: AdminReportTarget
+  targetId?: string
   targetTitle: string
   reporterEmail?: string
   reason: string
-  description: string
+  description?: string
   status: AdminReportStatus
   resolutionNote?: string
   createdAt: string
@@ -96,6 +98,7 @@ export interface AdminReviewRecord {
   id: string
   listingId: string
   listingTitle: string
+  authorId?: string
   authorName?: string
   rating: number
   comment: string
@@ -114,7 +117,9 @@ export type AdminAuditAction =
   | 'approve_listing'
   | 'reject_listing'
   | 'hide_listing'
-  | 'lock_user'
+  | 'lock_account'
+  | 'unlock_account'
+  | 'change_report_status'
   | 'hide_review'
 
 export interface AdminAuditLogRecord {
@@ -125,6 +130,16 @@ export interface AdminAuditLogRecord {
   target: string
   reason?: string
   createdAt: string
+}
+
+export interface AdminStats {
+  period: { from: string; to: string }
+  listingCounts: Array<{ areaId: string; areaName: string; status: string; count: number }>
+  roomPrices: { sampleSize: number; averageVnd: number | null }
+  interactions: { saveCount: number; contactCount: number }
+  reportCounts: Array<{ status: AdminReportStatus; count: number }>
+  reviewTime: { sampleSize: number; averageSeconds: number | null }
+  chatUsage: { status: 'available'; count: number } | { status: 'unavailable'; count: null }
 }
 
 export interface AdminProfilePreviewInfo {

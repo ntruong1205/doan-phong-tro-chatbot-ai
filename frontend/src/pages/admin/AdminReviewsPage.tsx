@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Eye, EyeOff, Star, UserRound, X } from 'lucide-react'
-import { useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import {
   ADMIN_SELECT_CLASS,
   AdminPagination,
@@ -14,6 +14,8 @@ import {
 } from '../../components/student/PortalPrimitives'
 import type { PortalBlockState } from '../../components/student/PortalPrimitives'
 import { useAdminPreview } from '../../contexts/adminPreviewContextObject'
+import { useAdminCollection } from '../../hooks/useAdminCollection'
+import { adminService } from '../../services/adminService'
 import type { AdminReviewRecord } from '../../types/admin'
 import { resolvePortalBasePath } from '../../utils/portalPaths'
 
@@ -22,6 +24,7 @@ const EMPTY_REVIEWS: AdminReviewRecord[] = []
 
 export function AdminReviewsPage() {
   const location = useLocation()
+  const targetId = new URLSearchParams(location.search).get('targetId')
   const basePath = resolvePortalBasePath(location.pathname, 'admin')
   const isPreview = import.meta.env.DEV && basePath.startsWith('/dev/ui-preview')
   const previewContext = useAdminPreview()
@@ -37,37 +40,41 @@ export function AdminReviewsPage() {
   const [detailReview, setDetailReview] = useState<AdminReviewRecord | null>(null)
   const [hideTarget, setHideTarget] = useState<AdminReviewRecord | null>(null)
 
-  const reviews = activePreview ? previewReviews : EMPTY_REVIEWS
+  const live = useAdminCollection(Boolean(activePreview), adminService.listReviews, EMPTY_REVIEWS)
+  const reviews = activePreview ? previewReviews : live.items
 
   const filtered = useMemo(
     () =>
       reviews.filter((r) => {
+        if (targetId && r.id !== targetId) return false
         if (ratingFilter !== 'all' && r.rating !== ratingFilter) return false
         if (statusFilter === 'visible' && r.hidden) return false
         if (statusFilter === 'hidden' && !r.hidden) return false
         return true
       }),
-    [reviews, ratingFilter, statusFilter],
+    [reviews, ratingFilter, statusFilter, targetId],
   )
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const safePage = Math.min(page, totalPages)
   const pagedReviews = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
 
-  const effectiveState: PortalBlockState | 'ready' = activePreview
-    ? filtered.length > 0
-      ? 'ready'
-      : 'empty'
-    : 'unavailable'
+  const effectiveState: PortalBlockState | 'ready' = !activePreview && live.status !== 'ready'
+    ? live.status
+    : filtered.length ? 'ready' : 'empty'
 
-  const handleHideReviewPreview = (reason: string) => {
-    if (!activePreview || !hideTarget) return
+  const handleHideReview = async (reason: string) => {
+    if (!hideTarget) return
     const target = hideTarget
-    setPreviewReviews((prev) =>
+    if (!activePreview) {
+      if (!live.accessToken) return
+      await adminService.hideContent(live.accessToken, 'reviews', target.id, reason)
+      live.reload()
+    } else setPreviewReviews((prev) =>
       prev.map((r) => (r.id === target.id ? { ...r, hidden: true, hiddenReason: reason } : r)),
     )
     setHideTarget(null)
-    setPreviewNotice(`Đã mô phỏng ẩn đánh giá tại "${target.listingTitle}".`)
+    setPreviewNotice(`Đã ẩn đánh giá tại "${target.listingTitle}".`)
   }
 
   return (
@@ -79,6 +86,10 @@ export function AdminReviewsPage() {
       />
 
       <AdminPreviewBanner show={Boolean(activePreview)} notice={previewNotice} />
+      {targetId && <Link className="text-sm font-semibold text-[#2457D6]" to={`${basePath}/reviews`}>Xem tất cả đánh giá</Link>}
+      {!activePreview && previewNotice && <p role="status" className="text-sm text-[#0F766E]">{previewNotice}</p>}
+      {effectiveState === 'loading' && <PortalStatusBlock state="loading" title="Đang tải dữ liệu" description="Vui lòng chờ." />}
+      {effectiveState === 'error' && <PortalStatusBlock state="error" title="Chưa tải được dữ liệu" description="Thử kết nối lại." onRetry={live.reload} />}
 
       <PortalContentCard compact>
         <div className="grid gap-3 sm:grid-cols-2 lg:max-w-[480px]">
@@ -217,7 +228,7 @@ export function AdminReviewsPage() {
           aria-modal="true"
           aria-label="Chi tiết đánh giá"
         >
-          <div className="w-full max-w-[480px] rounded-[20px] bg-white p-6 shadow-[0_24px_60px_rgba(15,23,42,0.22)]">
+          <div className="max-h-[90vh] w-full max-w-[480px] overflow-y-auto rounded-[20px] bg-white p-6 [overflow-wrap:anywhere] shadow-[0_24px_60px_rgba(15,23,42,0.22)]">
             <div className="flex items-center justify-between">
               <h2 className="text-[18px] font-bold text-[#0F172A]">Chi tiết đánh giá</h2>
               <button
@@ -237,6 +248,9 @@ export function AdminReviewsPage() {
             <p className="mt-3 rounded-[12px] bg-[#F8FAFC] p-4 text-[14px] leading-relaxed text-[#334155]">
               {detailReview.comment}
             </p>
+            {detailReview.authorId && <Link className="mt-3 block text-sm font-semibold text-[#2457D6]" to={`${basePath}/users?targetId=${encodeURIComponent(detailReview.authorId)}`}>
+              Mở tài khoản #{detailReview.authorId}
+            </Link>}
             {detailReview.hiddenReason ? (
               <p className="mt-3 rounded-[10px] bg-[#FEE2E2]/75 p-3 text-[13px] text-[#B91C1C]">
                 Đã ẩn: {detailReview.hiddenReason}
@@ -254,10 +268,7 @@ export function AdminReviewsPage() {
         confirmTitle="Xác nhận ẩn đánh giá này?"
         confirmDescription="Đánh giá sẽ không còn hiển thị công khai trên trang phòng trọ."
         submitLabel="Ẩn đánh giá"
-        unavailableMessage={
-          activePreview ? undefined : 'Chức năng ẩn đánh giá vi phạm hiện chưa khả dụng.'
-        }
-        onSubmit={activePreview ? handleHideReviewPreview : undefined}
+        onSubmit={handleHideReview}
         onClose={() => setHideTarget(null)}
       />
     </div>

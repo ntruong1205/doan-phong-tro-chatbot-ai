@@ -21,7 +21,7 @@ import { ViolationReportModal } from '../../components/listings/ViolationReportM
 import { RoomMap } from '../../components/map/RoomMap'
 import { useAuth } from '../../hooks/useAuth'
 import { ApiClientError } from '../../services/apiClient'
-import { listingsService } from '../../services/listingsService'
+import { listingsService, type PublicReviews } from '../../services/listingsService'
 import type { Listing } from '../../types/api'
 import { formatRentVnd, formatSizeM2, resolveRenderableImageUrl } from '../../utils/format'
 import { parseListingCoordinates } from '../../utils/listingFilters'
@@ -36,8 +36,9 @@ export function ListingDetailPage() {
   const { id } = useParams<{ id: string }>()
   const location = useLocation()
   const navigate = useNavigate()
-  const { status: authStatus } = useAuth()
+  const { status: authStatus, user, accessToken } = useAuth()
   const isAuthenticated = authStatus === 'authenticated'
+  const canContribute = user?.role === 'student'
 
   const [snapshot, setSnapshot] = useState<DetailSnapshot | null>(null)
   const [tick, setTick] = useState(0)
@@ -45,7 +46,21 @@ export function ListingDetailPage() {
   const [saveNotice, setSaveNotice] = useState(false)
   const [contactNotice, setContactNotice] = useState(false)
   const [reviewModalOpen, setReviewModalOpen] = useState(false)
-  const [reportModalOpen, setReportModalOpen] = useState(false)
+  const [reportTarget, setReportTarget] = useState<{ id: string; type: 'listing' | 'review'; title: string } | null>(null)
+  const [reviewsState, setReviewsState] = useState<{ id: string; result: PublicReviews | null } | null>(null)
+  const [reviewTick, setReviewTick] = useState(0)
+  const [reportedNotice, setReportedNotice] = useState(false)
+
+  useEffect(() => {
+    if (!id) return
+    const request = new AbortController()
+    listingsService.getReviews(id, request.signal)
+      .then((result) => { if (!request.signal.aborted) setReviewsState({ id, result }) })
+      .catch(() => { if (!request.signal.aborted) setReviewsState({ id, result: null }) })
+    return () => request.abort()
+  }, [id, reviewTick])
+
+  const reviews = reviewsState?.id === id ? reviewsState?.result : undefined
 
   useEffect(() => {
     if (!id) return undefined
@@ -233,20 +248,21 @@ export function ListingDetailPage() {
                     ) : null}
                   </div>
 
-                  <button
+                  {(!isAuthenticated || canContribute) && <button
                     type="button"
                     onClick={() => {
                       if (!isAuthenticated) {
                         redirectToAuth()
                         return
                       }
-                      setReportModalOpen(true)
+                      setReportedNotice(false)
+                      setReportTarget({ id: listing.id, type: 'listing', title: listing.title })
                     }}
                     className="inline-flex items-center gap-1.5 rounded-[9px] px-2.5 py-1.5 text-[12.5px] font-semibold text-[#64748B] transition-colors hover:bg-[#FEE2E2]/60 hover:text-[#B91C1C]"
                   >
                     <Flag className="h-3.5 w-3.5" />
                     <span>Báo cáo vi phạm</span>
-                  </button>
+                  </button>}
                 </div>
 
                 <h1 className="mt-4 text-[26px] font-extrabold tracking-[-0.03em] leading-snug text-[#0F172A] sm:text-[32px]">
@@ -337,7 +353,7 @@ export function ListingDetailPage() {
                     <h2 className="text-[17px] font-bold text-[#0F172A]">Đánh giá từ sinh viên</h2>
                   </div>
 
-                  <button
+                  {(!isAuthenticated || canContribute) && <button
                     type="button"
                     onClick={() => {
                       if (!isAuthenticated) {
@@ -350,12 +366,33 @@ export function ListingDetailPage() {
                   >
                     <Star className="h-3.5 w-3.5" />
                     <span>{isAuthenticated ? 'Viết đánh giá' : 'Đăng nhập để đánh giá'}</span>
-                  </button>
+                  </button>}
                 </div>
 
-                <p className="mt-3 text-[14px] text-[#64748B]">
-                  Danh sách đánh giá từ sinh viên hiện chưa khả dụng. Mỗi tài khoản chỉ được gửi một đánh giá cho mỗi phòng khi tính năng mở.
-                </p>
+                {reportedNotice && <p role="status" className="mt-3 text-sm text-[#0F766E]">Đã gửi báo cáo.</p>}
+                {reviews?.averageRating != null && (
+                  <p className="mt-3 text-sm font-semibold text-[#0F172A]">
+                    {reviews.averageRating.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} / 5 · {reviews.sampleSize} đánh giá
+                  </p>
+                )}
+                {reviews?.items.length ? (
+                  <ul className="mt-4 divide-y divide-[#E2E8F0]">
+                    {reviews.items.map((review) => (
+                      <li key={review.id} className="py-3">
+                        <p className="text-sm font-semibold text-[#2457D6]">{review.rating} / 5 sao</p>
+                        <p className="mt-1 whitespace-pre-wrap break-words text-sm text-[#334155]">{review.comment}</p>
+                        {canContribute && (
+                          <button type="button" className="mt-2 text-sm font-semibold text-[#B91C1C]" onClick={() => {
+                            setReportedNotice(false)
+                            setReportTarget({ id: review.id, type: 'review', title: listing.title })
+                          }}>Báo cáo đánh giá</button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="mt-3 text-sm text-[#64748B]">
+                  {reviews === undefined ? 'Đang tải đánh giá…' : reviews === null ? 'Chưa tải được đánh giá.' : 'Phòng chưa có đánh giá.'}
+                </p>}
               </div>
             </div>
 
@@ -442,18 +479,32 @@ export function ListingDetailPage() {
             </aside>
           </div>
 
-          <ReviewFormModal
-            open={reviewModalOpen}
+          {reviewModalOpen && canContribute && accessToken && <ReviewFormModal
+            key={listing.id}
+            open
             listingTitle={listing.title}
             onClose={() => setReviewModalOpen(false)}
-          />
+            onSubmit={async (value) => {
+              await listingsService.createReview(listing.id, accessToken, value)
+              setReviewTick((previous) => previous + 1)
+              setReviewModalOpen(false)
+            }}
+          />}
 
-          <ViolationReportModal
-            open={reportModalOpen}
-            targetType="listing"
-            targetTitle={listing.title}
-            onClose={() => setReportModalOpen(false)}
-          />
+          {reportTarget && canContribute && accessToken && <ViolationReportModal
+            key={`${reportTarget.type}:${reportTarget.id}`}
+            open
+            targetType={reportTarget.type}
+            targetTitle={reportTarget.title}
+            onClose={() => setReportTarget(null)}
+            onSubmit={async (reason) => {
+              await listingsService.reportViolation(accessToken, {
+                targetType: reportTarget.type, targetId: reportTarget.id, reason,
+              })
+              setReportTarget(null)
+              setReportedNotice(true)
+            }}
+          />}
         </>
       ) : null}
     </section>

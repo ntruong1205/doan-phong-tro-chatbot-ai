@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { CheckCircle2, Clock, Eye, X } from 'lucide-react'
-import { useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import {
   ADMIN_SELECT_CLASS,
   AdminPagination,
@@ -14,12 +14,14 @@ import {
 } from '../../components/student/PortalPrimitives'
 import type { PortalBlockState } from '../../components/student/PortalPrimitives'
 import { useAdminPreview } from '../../contexts/adminPreviewContextObject'
+import { useAdminCollection } from '../../hooks/useAdminCollection'
+import { adminService } from '../../services/adminService'
 import type { AdminReportRecord, AdminReportStatus, AdminReportTarget } from '../../types/admin'
 import { resolvePortalBasePath } from '../../utils/portalPaths'
 
 const STATUS_STYLE: Record<AdminReportStatus, { label: string; className: string }> = {
   new: { label: 'Mới', className: 'bg-[#EFF6FF] text-[#2457D6]' },
-  processing: { label: 'Đang xử lý', className: 'bg-[#FEF3C7] text-[#B45309]' },
+  in_progress: { label: 'Đang xử lý', className: 'bg-[#FEF3C7] text-[#B45309]' },
   resolved: { label: 'Đã xử lý', className: 'bg-[#CCFBF1] text-[#0F766E]' },
 }
 
@@ -42,8 +44,10 @@ export function AdminReportsPage() {
   const [page, setPage] = useState(1)
   const [detailReport, setDetailReport] = useState<AdminReportRecord | null>(null)
   const [actionTarget, setActionTarget] = useState<AdminReportRecord | null>(null)
+  const [nextStatus, setNextStatus] = useState<Exclude<AdminReportStatus, 'new'>>('resolved')
 
-  const reports = activePreview ? previewReports : EMPTY_REPORTS
+  const live = useAdminCollection(Boolean(activePreview), adminService.listReports, EMPTY_REPORTS)
+  const reports = activePreview ? previewReports : live.items
 
   const filtered = useMemo(
     () =>
@@ -59,17 +63,18 @@ export function AdminReportsPage() {
   const safePage = Math.min(page, totalPages)
   const pagedReports = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
 
-  const effectiveState: PortalBlockState | 'ready' = activePreview
-    ? filtered.length > 0
-      ? 'ready'
-      : 'empty'
-    : 'unavailable'
+  const effectiveState: PortalBlockState | 'ready' = !activePreview && live.status !== 'ready'
+    ? live.status
+    : filtered.length ? 'ready' : 'empty'
 
-  const handleResolvePreview = (reason: string) => {
-    if (!activePreview || !actionTarget) return
+  const handleResolve = async (reason: string) => {
+    if (!actionTarget) return
     const target = actionTarget
-    const nextStatus: AdminReportStatus = target.status === 'new' ? 'processing' : 'resolved'
-    setPreviewReports((prev) =>
+    if (!activePreview) {
+      if (!live.accessToken) return
+      await adminService.changeReportStatus(live.accessToken, target.id, nextStatus, reason)
+      live.reload()
+    } else setPreviewReports((prev) =>
       prev.map((r) =>
         r.id === target.id
           ? {
@@ -96,6 +101,9 @@ export function AdminReportsPage() {
       />
 
       <AdminPreviewBanner show={Boolean(activePreview)} notice={previewNotice} />
+      {!activePreview && previewNotice && <p role="status" className="text-sm text-[#0F766E]">{previewNotice}</p>}
+      {effectiveState === 'loading' && <PortalStatusBlock state="loading" title="Đang tải dữ liệu" description="Vui lòng chờ." />}
+      {effectiveState === 'error' && <PortalStatusBlock state="error" title="Chưa tải được dữ liệu" description="Thử kết nối lại." onRetry={live.reload} />}
 
       <PortalContentCard compact>
         <div className="grid gap-3 sm:grid-cols-2 lg:max-w-[520px]">
@@ -124,7 +132,7 @@ export function AdminReportsPage() {
           >
             <option value="all">Trạng thái: Tất cả</option>
             <option value="new">Mới</option>
-            <option value="processing">Đang xử lý</option>
+            <option value="in_progress">Đang xử lý</option>
             <option value="resolved">Đã xử lý</option>
           </select>
         </div>
@@ -175,15 +183,16 @@ export function AdminReportsPage() {
                       <Eye className="h-3.5 w-3.5" />
                       <span>Xem chi tiết</span>
                     </button>
-                    {report.status !== 'resolved' ? (
-                      <button
-                        type="button"
-                        onClick={() => setActionTarget(report)}
-                        className="inline-flex h-9 items-center rounded-[9px] bg-[#2457D6] px-3.5 text-[13px] font-semibold text-white hover:bg-[#1D46B3]"
-                      >
-                        {report.status === 'new' ? 'Tiếp nhận xử lý' : 'Hoàn tất xử lý'}
-                      </button>
-                    ) : null}
+                    {report.status === 'new' && <button
+                      type="button"
+                      onClick={() => { setNextStatus('in_progress'); setActionTarget(report) }}
+                      className="inline-flex h-9 items-center rounded-[9px] border border-[#E2E8F0] px-3.5 text-[13px] font-semibold text-[#2457D6]"
+                    >Tiếp nhận xử lý</button>}
+                    {report.status !== 'resolved' && <button
+                      type="button"
+                      onClick={() => { setNextStatus('resolved'); setActionTarget(report) }}
+                      className="inline-flex h-9 items-center rounded-[9px] bg-[#2457D6] px-3.5 text-[13px] font-semibold text-white hover:bg-[#1D46B3]"
+                    >Hoàn tất xử lý</button>}
                   </div>
                 </article>
               )
@@ -223,7 +232,7 @@ export function AdminReportsPage() {
           aria-modal="true"
           aria-label="Chi tiết báo cáo vi phạm"
         >
-          <div className="w-full max-w-[520px] rounded-[20px] bg-white p-6 shadow-[0_24px_60px_rgba(15,23,42,0.22)]">
+          <div className="max-h-[90vh] w-full max-w-[520px] overflow-y-auto rounded-[20px] bg-white p-6 [overflow-wrap:anywhere] shadow-[0_24px_60px_rgba(15,23,42,0.22)]">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <h2 className="text-[18px] font-bold text-[#0F172A]">Chi tiết báo cáo</h2>
@@ -242,10 +251,13 @@ export function AdminReportsPage() {
             </div>
             <div className="mt-4 space-y-3 text-[14px]">
               <p className="font-bold text-[#0F172A]">{detailReport.targetTitle}</p>
+              {detailReport.targetId && (
+                <Link className="font-semibold text-[#2457D6]" to={`${basePath}/${detailReport.targetType === 'listing' ? 'listings' : 'reviews'}?targetId=${encodeURIComponent(detailReport.targetId)}`}>
+                  Mở {detailReport.targetType === 'listing' ? 'tin' : 'đánh giá'} #{detailReport.targetId}
+                </Link>
+              )}
               <p className="text-[#475569]">Lý do: {detailReport.reason}</p>
-              <p className="rounded-[12px] bg-[#F8FAFC] p-3.5 text-[#334155]">
-                {detailReport.description}
-              </p>
+              {detailReport.description && <p className="rounded-[12px] bg-[#F8FAFC] p-3.5 text-[#334155]">{detailReport.description}</p>}
 
               {/* Progress steps */}
               <div className="rounded-[12px] border border-[#E2E8F0] p-3.5">
@@ -259,7 +271,7 @@ export function AdminReportsPage() {
                   <span className="text-[#94A3B8]">→</span>
                   <span
                     className={`inline-flex items-center gap-1 ${
-                      detailReport.status === 'processing' || detailReport.status === 'resolved'
+                      detailReport.status === 'in_progress'
                         ? 'text-[#0F766E]'
                         : 'text-[#94A3B8]'
                     }`}
@@ -295,10 +307,7 @@ export function AdminReportsPage() {
         confirmDescription="Kết quả xử lý sẽ được lưu vào hệ thống quản trị."
         submitLabel="Lưu kết quả"
         tone="primary"
-        unavailableMessage={
-          activePreview ? undefined : 'Chức năng cập nhật trạng thái báo cáo vi phạm hiện chưa khả dụng.'
-        }
-        onSubmit={activePreview ? handleResolvePreview : undefined}
+        onSubmit={handleResolve}
         onClose={() => setActionTarget(null)}
       />
     </div>

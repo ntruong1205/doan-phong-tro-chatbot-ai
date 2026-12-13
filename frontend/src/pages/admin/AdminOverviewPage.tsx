@@ -20,7 +20,7 @@ const TIME_RANGES: readonly { id: AdminTimeRange; label: string }[] = [
 
 const REPORT_STATUS_BADGE: Record<AdminReportStatus, { label: string; className: string }> = {
   new: { label: 'Mới', className: 'bg-[#EFF6FF] text-[#2457D6]' },
-  processing: { label: 'Đang xử lý', className: 'bg-[#FEF3C7] text-[#B45309]' },
+  in_progress: { label: 'Đang xử lý', className: 'bg-[#FEF3C7] text-[#B45309]' },
   resolved: { label: 'Đã xử lý', className: 'bg-[#CCFBF1] text-[#0F766E]' },
 }
 
