@@ -1,3 +1,4 @@
+import { imageUrl } from '../listings/media.controller';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { ApiError } from '../http/api-error';
@@ -124,7 +125,7 @@ export class ViolationsService {
         area: { id: version.area.id.toString(), code: version.area.code, name: version.area.name },
         monthlyRentVnd: version.monthlyRentVnd.toString(), sizeM2: version.sizeM2.toString(), address: version.address,
         latitude: version.latitude?.toString() ?? null, longitude: version.longitude?.toString() ?? null,
-        images: version.images.map((image) => image.objectKey),
+        images: version.images.map((image) => imageUrl(image.objectKey)),
       };
     }) };
   }

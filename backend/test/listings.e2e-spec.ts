@@ -42,6 +42,8 @@ describe('Listing management and moderation', () => {
     const created = await app.post('/api/v1/listings').set(auth('owner-a'))
       .send({ ...input(), ownerId: ids['owner-b'].id }).expect(400);
     expect(created.body.error.code).toBe('VALIDATION_ERROR');
+    await app.post('/api/v1/listings').set(auth('owner-a')).send(input({ imageKeys: ['../secret'] })).expect(400);
+    await app.post('/api/v1/listings').set(auth('owner-a')).send(input({ amenityIds: [amenityId, amenityId] })).expect(400);
     const listing = await app.post('/api/v1/listings').set(auth('owner-a')).send(input()).expect(201);
     expect(listing.body.status).toBe('pending_review');
     await app.get('/api/v1/listings/mine').set(auth('owner-b')).expect(200, []);

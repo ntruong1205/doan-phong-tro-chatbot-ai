@@ -14,6 +14,9 @@ export class ListingsService {
   constructor(private readonly prisma: PrismaService) {}
 
   private fail(error: unknown): never {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && ['P2003', 'P2004', 'P2020'].includes(error.code)) {
+      throw new ApiError(400, 'INVALID_LISTING', 'Kiểm tra khu vực, tiện ích và thông tin tin đăng.');
+    }
     if (error instanceof Error && error.message.startsWith('INVALID_')) {
       throw new ApiError(400, error.message, 'Dữ liệu tin đăng không hợp lệ.');
     }
@@ -77,8 +80,9 @@ export class ListingsService {
           imageKeys: input.imageKeys ?? current.images.map((image) => image.objectKey),
           amenityIds: input.amenityIds ?? current.amenities.map((amenity) => Number(amenity.amenityId)),
         };
+        if ((data.latitude === null) !== (data.longitude === null)) throw new Error('INVALID_COORDINATES');
         const needsReview = current.status === ListingStatus.rejected || current.status === ListingStatus.approved &&
-          (input.monthlyRentVnd !== undefined || input.address !== undefined || input.imageKeys !== undefined || input.contact !== undefined);
+          (input.monthlyRentVnd !== undefined || input.address !== undefined || input.imageKeys !== undefined || input.contact !== undefined || data.latitude === null);
         if (needsReview) {
           const version = await this.createVersion(tx, listing.id, current.versionNo + 1, data, ListingStatus.pending_review);
           return { id: id, version: version.versionNo, status: version.status, public: false };
