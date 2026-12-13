@@ -201,8 +201,8 @@ export function AdminAuditLogsPage() {
       {effectiveState === 'unavailable' ? (
         <PortalStatusBlock
           state="unavailable"
-          title="Nhật ký quản trị đang được hoàn thiện"
-          description="Lịch sử thao tác kiểm duyệt và xử lý vi phạm (chỉ đọc) sẽ hiển thị tại đây khi hệ thống hỗ trợ."
+          title="Cần đăng nhập quản trị"
+          description="Hãy đăng nhập lại để tải dữ liệu quản trị."
         />
       ) : null}
 

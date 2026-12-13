@@ -133,6 +133,10 @@ export interface AdminAuditLogRecord {
 }
 
 export interface AdminStats {
+  activity: { day: string; listings: number; approved: number }[]
+  totalAccounts: number
+  priceDistribution: { band: string; count: number }[]
+  contactViews: number
   period: { from: string; to: string }
   listingCounts: Array<{ areaId: string; areaName: string; status: string; count: number }>
   roomPrices: { sampleSize: number; averageVnd: number | null }

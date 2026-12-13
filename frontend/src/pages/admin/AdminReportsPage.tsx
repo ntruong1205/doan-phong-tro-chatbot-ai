@@ -220,8 +220,8 @@ export function AdminReportsPage() {
       {effectiveState === 'unavailable' ? (
         <PortalStatusBlock
           state="unavailable"
-          title="Hàng đợi xử lý báo cáo vi phạm đang được hoàn thiện"
-          description="Khi tính năng tiếp nhận và xử lý báo cáo sẵn sàng, các phản ánh với 3 trạng thái Mới, Đang xử lý và Đã xử lý sẽ hiển thị tại đây."
+          title="Cần đăng nhập quản trị"
+          description="Hãy đăng nhập lại để tải dữ liệu quản trị."
         />
       ) : null}
 

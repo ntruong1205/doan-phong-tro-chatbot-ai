@@ -9,7 +9,7 @@ export class StatsService {
 
   async get(from: Date, to: Date) {
     if (!(from < to)) throw new ApiError(400, 'INVALID_STATS_PERIOD', 'Mốc bắt đầu phải trước mốc kết thúc.');
-    const [listingCounts, [roomPrices], [interactions], reports, [reviewTime], priceDistribution, totalAccounts, chatCount, contactViews] = await this.prisma.$transaction([
+    const [listingCounts, [roomPrices], [interactions], reports, [reviewTime], priceDistribution, totalAccounts, chatCount, contactViews, activity] = await this.prisma.$transaction([
       this.prisma.$queryRaw<Array<{ areaId: string; areaName: string; status: string; count: number }>>`
         SELECT a.id::text AS "areaId", a.name AS "areaName",
           CASE WHEN l.is_hidden THEN 'hidden' ELSE v.version_status::text END AS status, count(*)::int AS count
@@ -44,13 +44,24 @@ export class StatsService {
       this.prisma.user.count({ where: { createdAt: { gte: from, lt: to } } }),
       this.prisma.chatMessage.count({ where: { role: 'student', createdAt: { gte: from, lt: to } } }),
       this.prisma.contactLog.count({ where: { viewedAt: { gte: from, lt: to } } }),
+      this.prisma.$queryRaw<Array<{ day: string; listings: number; approved: number }>>`
+        SELECT to_char(event_at AT TIME ZONE 'Asia/Ho_Chi_Minh','YYYY-MM-DD') AS day,
+          count(*) FILTER (WHERE kind='new')::int AS listings,
+          count(*) FILTER (WHERE kind='approved')::int AS approved
+        FROM (
+          SELECT created_at AS event_at, 'new' AS kind FROM listings
+            WHERE created_at >= ${from} AND created_at < ${to}
+          UNION ALL
+          SELECT decided_at, 'approved' FROM moderation_logs
+            WHERE decision='approved' AND decided_at >= ${from} AND decided_at < ${to}
+        ) events GROUP BY 1 ORDER BY 1`,
     ], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
     const reportCounts = ['new', 'in_progress', 'resolved'].map((status) => ({
       status, count: reports.find((row) => row.status === status)?.count ?? 0,
     }));
     return {
       period: { from, to }, priceDistribution, totalAccounts, listingCounts, roomPrices, interactions, reportCounts, reviewTime,
-      contactViews, chatUsage: { status: 'available' as const, count: chatCount },
+      activity, contactViews, chatUsage: { status: 'available' as const, count: chatCount },
     };
   }
 }
