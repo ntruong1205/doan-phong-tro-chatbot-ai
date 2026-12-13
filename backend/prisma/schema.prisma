@@ -81,8 +81,10 @@ model Listing {
   reviews   Review[]
   violationReports ViolationReport[]
   favorites Favorite[]
+  favoriteEvents FavoriteEvent[]
   contactRequests ContactRequest[]
 
+  @@index([createdAt], map: "listings_created_at_idx")
   @@map("listings")
 }
 
@@ -142,6 +144,7 @@ model ModerationLog {
   version     ListingVersion     @relation(fields: [versionId], references: [id], onDelete: Cascade)
   moderator   User               @relation(fields: [moderatorId], references: [id], onDelete: Restrict)
 
+  @@index([decidedAt], map: "moderation_logs_decided_at_idx")
   @@map("moderation_logs")
 }
 
@@ -214,6 +217,16 @@ model Favorite {
   @@map("favorites")
 }
 
+model FavoriteEvent {
+  id         BigInt   @id @default(autoincrement())
+  listingId  BigInt   @map("listing_id")
+  occurredAt DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  listing    Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([occurredAt], map: "favorite_events_occurred_at_idx")
+  @@map("favorite_events")
+}
+
 model ContactRequest {
   id        BigInt   @id @default(autoincrement())
   studentId String   @map("student_id") @db.Uuid
@@ -225,5 +238,6 @@ model ContactRequest {
 
   @@index([studentId, createdAt(sort: Desc), id(sort: Desc)])
   @@index([listingId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([createdAt], map: "contact_requests_created_at_idx")
   @@map("contact_requests")
 }

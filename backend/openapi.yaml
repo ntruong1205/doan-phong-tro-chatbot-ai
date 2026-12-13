@@ -611,6 +611,25 @@ paths:
           description: Yêu cầu xác thực
         "403":
           description: Sai quyền
+  /admin/stats:
+    get:
+      summary: "Thống kê quản trị theo kỳ [from, to)"
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {"name":"from","in":"query","required":true,"schema":{"type":"string","format":"date-time"}}
+        - {"name":"to","in":"query","required":true,"schema":{"type":"string","format":"date-time"}}
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema: {"type":"object","properties":{"period":{"type":"object","properties":{"from":{"type":"string","format":"date-time"},"to":{"type":"string","format":"date-time"}},"required":["from","to"]},"listingCounts":{"type":"array","items":{"type":"object","properties":{"areaId":{"type":"string"},"areaName":{"type":"string"},"status":{"type":"string"},"count":{"type":"integer","minimum":0}},"required":["areaId","areaName","status","count"]}},"roomPrices":{"type":"object","properties":{"sampleSize":{"type":"integer","minimum":0},"averageVnd":{"type":"number","nullable":true}},"required":["sampleSize","averageVnd"]},"interactions":{"type":"object","properties":{"saveCount":{"type":"integer","minimum":0},"contactCount":{"type":"integer","minimum":0}},"required":["saveCount","contactCount"]},"reportCounts":{"type":"array","items":{"type":"object","properties":{"status":{"type":"string"},"count":{"type":"integer","minimum":0}},"required":["status","count"]}},"reviewTime":{"type":"object","properties":{"sampleSize":{"type":"integer","minimum":0},"averageSeconds":{"type":"number","nullable":true}},"required":["sampleSize","averageSeconds"]},"chatUsage":{"type":"object","properties":{"status":{"type":"string","enum":["available","unavailable"]},"count":{"type":"integer","minimum":0,"nullable":true}},"required":["status","count"]}},"required":["period","listingCounts","roomPrices","interactions","reportCounts","reviewTime","chatUsage"]}
+        "400":
+          description: Dữ liệu không hợp lệ
+        "401":
+          description: Yêu cầu xác thực
+        "403":
+          description: Sai quyền
 components:
   securitySchemes:
     bearerAuth:

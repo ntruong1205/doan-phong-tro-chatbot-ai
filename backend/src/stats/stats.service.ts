@@ -1,0 +1,48 @@
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../database/prisma.service';
+import { Prisma } from '../generated/prisma/client';
+import { ApiError } from '../http/api-error';
+
+@Injectable()
+export class StatsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async get(from: Date, to: Date) {
+    if (!(from < to)) throw new ApiError(400, 'INVALID_STATS_PERIOD', 'Mốc bắt đầu phải trước mốc kết thúc.');
+    const [listingCounts, [roomPrices], [interactions], reports, [reviewTime]] = await this.prisma.$transaction([
+      this.prisma.$queryRaw<Array<{ areaId: string; areaName: string; status: string; count: number }>>`
+        SELECT a.id::text AS "areaId", a.name AS "areaName",
+          CASE WHEN l.is_hidden THEN 'hidden' ELSE v.version_status::text END AS status, count(*)::int AS count
+        FROM listings l JOIN LATERAL (
+          SELECT area_id, status AS version_status FROM listing_versions WHERE listing_id=l.id ORDER BY version_no DESC LIMIT 1
+        ) v ON true
+        JOIN areas a ON a.id=v.area_id
+        WHERE l.created_at >= ${from} AND l.created_at < ${to}
+        GROUP BY a.id, a.name, status ORDER BY a.name, a.id, status`,
+      this.prisma.$queryRaw<Array<{ sampleSize: number; averageVnd: number | null }>>`
+        SELECT count(*)::int AS "sampleSize", avg(r.monthly_rent_vnd)::double precision AS "averageVnd"
+        FROM search_rooms() r JOIN listings l ON l.id = r.listing_id
+        WHERE l.created_at >= ${from} AND l.created_at < ${to}`,
+      this.prisma.$queryRaw<Array<{ saveCount: number; contactCount: number }>>`
+        SELECT (SELECT count(*)::int FROM favorite_events WHERE occurred_at >= ${from} AND occurred_at < ${to}) AS "saveCount",
+          (SELECT count(*)::int FROM contact_requests WHERE created_at >= ${from} AND created_at < ${to}) AS "contactCount"`,
+      this.prisma.$queryRaw<Array<{ status: string; count: number }>>`
+        SELECT status, count(*)::int AS count FROM violation_reports
+        WHERE created_at >= ${from} AND created_at < ${to}
+        GROUP BY status`,
+      this.prisma.$queryRaw<Array<{ sampleSize: number; averageSeconds: number | null }>>`
+        SELECT count(*)::int AS "sampleSize",
+          avg(extract(epoch FROM (m.decided_at - v.submitted_at)))::double precision AS "averageSeconds"
+        FROM moderation_logs m JOIN listing_versions v ON v.id=m.version_id
+        WHERE m.decided_at >= ${from} AND m.decided_at < ${to}
+          AND v.submitted_at IS NOT NULL AND v.submitted_at <= m.decided_at`,
+    ], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+    const reportCounts = ['new', 'in_progress', 'resolved'].map((status) => ({
+      status, count: reports.find((row) => row.status === status)?.count ?? 0,
+    }));
+    return {
+      period: { from, to }, listingCounts, roomPrices, interactions, reportCounts, reviewTime,
+      chatUsage: { status: 'unavailable' as const, count: null },
+    };
+  }
+}

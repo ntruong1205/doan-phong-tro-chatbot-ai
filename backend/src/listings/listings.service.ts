@@ -175,7 +175,9 @@ export class ListingsService {
       ), inserted AS (
         INSERT INTO favorites(student_id, listing_id) SELECT ${studentId}::uuid, listing_id FROM eligible
         ON CONFLICT (student_id, listing_id) DO NOTHING RETURNING listing_id
-      ) SELECT EXISTS(SELECT 1 FROM eligible) AS eligible, (SELECT count(*) FROM inserted) AS inserted_count`;
+      ), logged AS (
+        INSERT INTO favorite_events(listing_id) SELECT listing_id FROM inserted
+      ) SELECT EXISTS(SELECT 1 FROM eligible) AS eligible`;
     if (!rows[0]?.eligible) throw new ApiError(404, 'LISTING_NOT_FOUND', 'Không tìm thấy tin công khai.');
     return { listingId: id, saved: true };
   }

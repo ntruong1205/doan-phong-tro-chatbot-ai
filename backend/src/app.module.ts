@@ -6,5 +6,7 @@ import { ViolationsModule } from './violations/violations.module';
 
 import { ReviewsModule } from './reviews/reviews.module';
 
-@Module({ imports: [AuthModule, ListingsModule, ViolationsModule, ReviewsModule] })
+import { StatsModule } from './stats/stats.module';
+
+@Module({ imports: [AuthModule, ListingsModule, ViolationsModule, ReviewsModule, StatsModule] })
 export class AppModule {}
