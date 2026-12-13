@@ -1,6 +1,6 @@
 # KAN-28 — Bộ dữ liệu giả và kiểm thử cơ sở dữ liệu
 
-**Trạng thái:** Đã chạy SQL gốc KAN-32 và kiểm tra tích hợp migration/API KAN-73/76 trên PostgreSQL riêng (mục 12–13). Bộ DBT-01–20 chưa được thực hiện đầy đủ; đề nghị Leader review phạm vi nghiệm thu.
+**Trạng thái:** Đã chạy SQL gốc KAN-32 và kiểm tra tích hợp migration/API KAN-73/76 trên PostgreSQL riêng (mục 12–13). Đã bổ sung kiểm thử tìm kiếm và lần khởi tạo thứ hai (mục 14); chưa hoàn tất tất cả DBT-01–20. Đề nghị Leader review phạm vi nghiệm thu.
 **Cập nhật đối chiếu:** 13/12/2026, `develop` tại `28d31b4105f01c503558ee826ae9921667eaf117`.
 **Ngày:** 12/12/2026
 **Mục đích:** Chuẩn bị fixture giả, checklist và test case để QA dùng khi Backend bàn giao schema.
@@ -129,7 +129,7 @@ Tất cả test dưới đây mặc định **Chưa chạy**, kết quả thực
 | DBT-08 | YC07, WBS 3.2.1, KAN-32/33 | Có REV-01; transaction DB test | Thử review thứ hai cùng account + room trong transaction rồi rollback. | DB chặn duplicate kể cả cạnh tranh; lỗi theo contract. |  | Chưa chạy |  |
 | DBT-09 | YC07, KAN-32/33 | DBT-08, account hoặc listing khác | Insert review cho cặp khác như REV-02. | Cặp khác được phép; unique key không chặn quá rộng. |  | Chưa chạy |  |
 | DBT-10 | YC07, KAN-32/33 | Rating type/range đã chốt | Thử 0, 1, 5, 6, decimal, null; rollback. | Miền hợp lệ được nhận; ngoài miền bị từ chối theo rule. |  | Chưa chạy |  |
-| DBT-11 | YC03, KAN-29/32/33 | Filter fixture và query thực tế | Lọc `AREA-A`, khoảng chứa LST-01, WIFI + PARKING; thay từng điều kiện. | AND đúng; LST-01 khớp; sai khu vực/giá/thiếu tiện ích không khớp; biên theo contract. |  | Chưa chạy |  |
+| DBT-11 | YC03, KAN-29/32/33 | Filter fixture và query thực tế | Lọc khu vực, khoảng giá và hai tiện ích; thay từng điều kiện. | AND đúng; loại bản ghi sai khu vực/giá/tiện ích; kiểm tra biên. | Script SQL tích hợp đạt trên fixture tương đương; xem mục 14. | Đạt ở mức SQL | Mục 14 |
 | DBT-12 | YC03, KAN-32/33 | Query/index bàn giao | Đọc index và EXPLAIN cho area/price/amenity/state; so query với rule. | Lưu plan; index phù hợp query thực; không tuyên bố performance nếu thiếu ngưỡng/data volume. |  | Chưa chạy |  |
 | DBT-13 | YC02/09, KAN-32/33 | Listing public/pending/rejected/hidden seeded | Xác nhận các bản ghi trong DB; chạy query/API public/search/retrieval. | DB giữ đúng state; kênh public chỉ trả bản được phép. Tách kết quả DB và query/API. |  | Chưa chạy |  |
 | DBT-14 | YC02/04/05, KAN-29/32/33 | LST-01/03 thuộc owner A/B; suite API riêng | Xác nhận FK owner/ảnh/vị trí/tiện ích/contact; gọi API owner A thử thao tác lên tin B. | FK chính xác; API từ chối cross-owner. Hai lớp có evidence riêng. |  | Chưa chạy |  |
@@ -238,7 +238,7 @@ Trạng thái test: Chưa chạy. Commit/link: bổ sung sau push. Người ph�
 3. Một số test trong mục 5 còn dùng tên state, field và dữ liệu logic hoặc expected phụ thuộc quyết định. Khi thực thi, QA phải tạo UUID/ID thật trong DB test riêng, mapping theo schema hiện tại, ghi commit/migration và kết quả thực tế; test không phù hợp/chưa có schema đánh Bị chặn hoặc N/A có lý do.
 4. Chính sách ảnh, cấp catalog `areas/amenities`, bảo quản/rotation key liên hệ, quy tắc sửa trường ngoài bốn trường và quyền hiển thị liên hệ cần nhóm xác nhận. Không đưa secret/PII vào evidence.
 
-## 11. Tóm tắt gửi Leader review
+## 11. Tóm tắt gửi Leader review tại thời điểm đối chiếu tĩnh (lịch sử)
 
 KAN-28 đã chuẩn bị fixture logic giả, 19 checklist và 20 test case cùng mẫu lỗi; bản gốc đã lưu trong issue Jira. Đợt cập nhật này đối chiếu tĩnh với attachment KAN-27/31/32 và source KAN-76 trên `develop` commit `28d31b4`, làm rõ mapping user UUID, version tin, tìm kiếm và phạm vi bảng chưa được tích hợp. Tất cả test DBT trong bộ KAN-28 vẫn **Chưa chạy**; xem mục 12 về lần chạy riêng SQL gốc KAN-32. Chưa chạy migration tích hợp, seed KAN-29 hoặc API test trong lượt KAN-28.
 
@@ -261,7 +261,7 @@ KAN-28 đã chuẩn bị fixture logic giả, 19 checklist và 20 test case cùn
 | Seed KAN-29 / ảnh mẫu | Chưa chạy | `test.sql` rollback và không thay script seed demo. |
 | Migration Prisma KAN-73 + KAN-76, API và review unique trên schema tích hợp | Chưa chạy trong lượt KAN-28 | KAN-76 chưa tích hợp bảng reviews. Cần QA đối chiếu và chạy riêng trên commit thực tế. |
 
-Lệnh: `Get-Content -Raw -Encoding UTF8 <file> | docker exec -i kan28-qa-isolated psql -U postgres -d kan28_test -v ON_ERROR_STOP=1`. Hai file dùng đúng hash trên. Kết quả là kiểm tra độc lập ở phạm vi SQL gốc, không xác nhận review unique trên schema tích hợp hay các test DBT-01–20 đã đạt. Các test trong mục 5 vẫn được giữ nguyên trạng thái Chưa chạy để tránh gán nhầm dữ liệu/phiên bản. Chưa sửa hoặc chuyển trạng thái Jira.
+Lệnh: `Get-Content -Raw -Encoding UTF8 <file> | docker exec -i kan28-qa-isolated psql -U postgres -d kan28_test -v ON_ERROR_STOP=1`. Hai file dùng đúng hash trên. Kết quả là kiểm tra độc lập ở phạm vi SQL gốc, không xác nhận review unique trên schema tích hợp hay các test DBT-01–20 đã đạt. Tại thời điểm chạy SQL gốc, các test trong mục 5 được giữ Chưa chạy; xem mục 13–14 cho các kiểm tra bổ sung. Chưa sửa hoặc chuyển trạng thái Jira.
 
 
 ## 13. Kiểm tra tích hợp KAN-73/76 — 13/12/2026
@@ -274,3 +274,15 @@ Nền source: `develop` commit `28d31b4105f01c503558ee826ae9921667eaf117`, nhán
 - Các ca review, favorite, report trên schema tích hợp chưa thể chạy vì các bảng tương ứng chưa được tích hợp; seed KAN-29, tái lập DB thứ hai, EXPLAIN và các quy tắc retention chưa được kiểm tra. Các trạng thái trong bảng mục 5 phản ánh từng test case đầy đủ, không tự chuyển Đạt từ suite liên quan.
 
 **Quyết định:** KAN-28 đã có checklist/test case và bằng chứng bổ sung; Leader cần xác nhận phạm vi nghiệm thu của task chuẩn bị kiểm thử so với các ca phụ thuộc task khác. Không tự khẳng định toàn bộ 20 ca đã đạt.
+
+
+## 14. Kiểm tra bổ sung trên schema tích hợp — 13/12/2026
+
+Source nền `develop` commit `28d31b4`, PostgreSQL 17 trong container riêng, DB `kan28_second` rỗng. Chạy lại `npm run db:deploy:test`: cả hai migration KAN-73/76 thành công, bảng `_prisma_migrations` ghi hoàn thành hai migration. Đây là lần khởi tạo sạch thứ hai độc lập với mục 13; chưa so sánh toàn bộ object giữa hai DB nên DBT-02 chưa được đánh đạt toàn bộ.
+
+Chạy [script kiểm thử SQL tích hợp](KAN-28-kiem-thu-search-tich-hop.sql) bằng `psql -v ON_ERROR_STOP=1`. Script điều chỉnh fixture từ `test.sql` KAN-32 sang UUID/enum của KAN-73/76, dùng dữ liệu giả trong transaction và rollback. Lần chạy đầu báo lỗi ép kiểu enum trong fixture, đã sửa script; lần chạy sau exit 0, khối DO hoàn tất, rollback thành công và xác nhận còn 0 user fixture. Container sau đó được dừng và tự xóa.
+
+- **DBT-11 — đạt ở mức SQL:** `search_rooms` cho kết quả đúng với tổ hợp khu vực, giá và hai tiện ích; kiểm tra riêng biên giá, khu vực khác, giá thấp, tiện ích không tồn tại. Fixture cũng kiểm tra tin ẩn, hết phòng, từ chối, chờ duyệt và bản mới chờ duyệt không hiển thị. Không suy diễn đây là kiểm thử đầy đủ frontend hoặc hiệu năng.
+- **DBT-12 — bằng chứng một phần:** EXPLAIN trên bộ mẫu nhỏ ghi index scan `listing_versions_price`, `listings_pkey`, `listing_versions_listing_id_version_no_key`, `listing_amenities_amenity_version`. Chưa có khối lượng dữ liệu và ngưỡng hiệu năng để đánh giá hiệu năng hay kết luận mọi chỉ mục phù hợp.
+- **DBT-07/13 — bằng chứng một phần:** script xác nhận DB từ chối giá bằng 0, tọa độ thiếu cặp; kiểm tra trạng thái qua hàm tìm kiếm. Chưa kiểm đủ các biên giá/diện tích, chính sách đã duyệt và toàn bộ đường public API theo đề bài.
+- **Chưa thể hoàn tất:** review/favorite/report trên schema tích hợp chưa có bảng; seed KAN-29 chưa bàn giao, retention và một số quy tắc miền chưa chốt. Các ca còn lại giữ nguyên trạng thái hoặc chỉ có bằng chứng một phần; Leader quyết định nghiệm thu KAN-28 theo tiêu chí Jira.
