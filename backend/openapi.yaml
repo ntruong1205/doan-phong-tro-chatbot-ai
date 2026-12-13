@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
-  title: Website phòng trọ — API tài khoản và tin đăng
-  version: 0.1.0
+  title: Roomie API
+  version: 0.2.0
 servers:
   - url: /api/v1
 paths:
@@ -20,16 +20,14 @@ paths:
           description: Tài khoản đã được tạo
           content:
             application/json:
-              schema:
-                $ref: '#/components/schemas/User'
+              schema: {$ref: '#/components/schemas/User'}
         '400':
           $ref: '#/components/responses/ValidationError'
         '409':
           description: EMAIL_ALREADY_REGISTERED
           content:
             application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
         '500':
           $ref: '#/components/responses/InternalError'
   /auth/login:
@@ -47,33 +45,43 @@ paths:
           description: Phiên truy cập đã được cấp
           headers:
             Cache-Control:
-              schema:
-                type: string
-                enum: [no-store]
+              schema: {type: string, enum: [no-store]}
           content:
             application/json:
-              schema:
-                $ref: '#/components/schemas/LoginResult'
+              schema: {$ref: '#/components/schemas/LoginResult'}
         '400':
           $ref: '#/components/responses/ValidationError'
         '401':
           description: INVALID_CREDENTIALS
           content:
             application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
         '500':
           $ref: '#/components/responses/InternalError'
   /me:
     patch:
-      security: [{ bearerAuth: [] }]
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         content:
           application/json:
-            schema: { type: object, required: [displayName], properties: { displayName: { type: string, minLength: 1, maxLength: 80 } } }
+            schema:
+              type: object
+              required: [displayName]
+              properties: {displayName: {type: string, minLength: 1, maxLength: 80}}
       responses:
-        '200': { description: Hồ sơ đã cập nhật }
+        '200':
+          description: Hồ sơ đã cập nhật
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
     get:
       operationId: me
       summary: Lấy mã và vai trò tài khoản hiện tại
@@ -84,10 +92,11 @@ paths:
           description: Tài khoản đã xác thực
           content:
             application/json:
-              schema:
-                $ref: '#/components/schemas/User'
+              schema: {$ref: '#/components/schemas/User'}
         '401':
           $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'
   /listings:
@@ -95,75 +104,180 @@ paths:
       operationId: listPublicListings
       summary: Tìm tin mới nhất được duyệt và đang công khai
       parameters:
-        - { name: q, in: query, schema: { type: string, maxLength: 150 } }
-        - { name: sort, in: query, schema: { type: string, enum: [price_asc, price_desc, newest] } }
-        - { name: roomType, in: query, schema: { type: string, enum: [room, studio, apartment, shared] } }
-        - { name: bounds, in: query, description: "west,south,east,north", schema: { type: string } }
-        - { name: minSize, in: query, schema: { type: number } }
-        - { name: maxSize, in: query, schema: { type: number } }
-        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
-        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
-        - { name: areaId, in: query, schema: { type: string, pattern: '^\d+$' } }
-        - { name: minRent, in: query, description: "Tên tham số cũ; dùng minPrice thay thế, không gửi đồng thời", schema: { type: string, pattern: '^\d+$' } }
-        - { name: maxRent, in: query, description: "Tên tham số cũ; dùng maxPrice thay thế, không gửi đồng thời", schema: { type: string, pattern: '^\d+$' } }
-        - { name: minPrice, in: query, description: "Giá tối thiểu VND/tháng, bao gồm biên; alias tương thích của minRent", schema: { type: string, pattern: '^\d+$' } }
-        - { name: maxPrice, in: query, description: "Giá tối đa VND/tháng, bao gồm biên; alias tương thích của maxRent", schema: { type: string, pattern: '^\d+$' } }
-        - { name: amenityIds, in: query, style: form, explode: true, description: "Có thể lặp tham số hoặc gửi dạng CSV; kết quả phải có tất cả tiện ích", schema: { type: array, items: { type: string, pattern: '^\d+$' } } }
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 150
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum:
+              - price_asc
+              - price_desc
+              - newest
+        - name: roomType
+          in: query
+          schema:
+            type: string
+            enum:
+              - room
+              - studio
+              - apartment
+              - shared
+        - name: bounds
+          in: query
+          description: west,south,east,north
+          schema:
+            type: string
+        - name: minSize
+          in: query
+          schema:
+            type: number
+        - name: maxSize
+          in: query
+          schema:
+            type: number
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+        - name: areaId
+          in: query
+          schema:
+            type: string
+            pattern: ^\d+$
+        - name: minRent
+          in: query
+          description: Tên tham số cũ; dùng minPrice thay thế, không gửi đồng thời
+          schema:
+            type: string
+            pattern: ^\d+$
+        - name: maxRent
+          in: query
+          description: Tên tham số cũ; dùng maxPrice thay thế, không gửi đồng thời
+          schema:
+            type: string
+            pattern: ^\d+$
+        - name: minPrice
+          in: query
+          description: Giá tối thiểu VND/tháng, bao gồm biên; alias tương thích của minRent
+          schema:
+            type: string
+            pattern: ^\d+$
+        - name: maxPrice
+          in: query
+          description: Giá tối đa VND/tháng, bao gồm biên; alias tương thích của maxRent
+          schema:
+            type: string
+            pattern: ^\d+$
+        - name: amenityIds
+          in: query
+          style: form
+          explode: true
+          description: Có thể lặp tham số hoặc gửi dạng CSV; kết quả phải có tất cả tiện ích
+          schema:
+            type: array
+            items:
+              type: string
+              pattern: ^\d+$
       responses:
         '200':
           description: Tin công khai
           content:
             application/json:
-              schema: { type: array, items: { $ref: '#/components/schemas/Listing' } }
-        '400': { $ref: '#/components/responses/ValidationError' }
+              schema: {type: array, items: {$ref: '#/components/schemas/Listing'}}
+        '400':
+          $ref: '#/components/responses/ValidationError'
     post:
       operationId: createListing
       summary: Chủ trọ tạo tin ở trạng thái chờ duyệt
-      security: [{ bearerAuth: [] }]
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/ListingInput' }
+            schema:
+              $ref: '#/components/schemas/ListingInput'
       responses:
         '201':
           description: Tin đã được tạo
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ListingResult' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+              schema: {$ref: '#/components/schemas/ListingResult'}
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /listings/{id}:
     parameters:
-      - { name: id, in: path, required: true, schema: { type: string, pattern: '^\d+$' } }
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^\d+$
     get:
       operationId: getPublicListing
       summary: Xem chi tiết phiên bản được duyệt mới nhất
       responses:
-        '200': { description: Chi tiết tin công khai, content: { application/json: { schema: { $ref: '#/components/schemas/Listing' } } } }
-        '404': { description: Không tồn tại hoặc tin không được phép công khai }
+        '200':
+          description: Chi tiết tin công khai
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Listing'}
+        '404':
+          description: Không tồn tại hoặc tin không được phép công khai
     patch:
       operationId: updateOwnListing
       summary: Chủ trọ cập nhật tin của mình
-      security: [{ bearerAuth: [] }]
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/ListingPatch' }
+            schema:
+              $ref: '#/components/schemas/ListingPatch'
       responses:
-        '200': { description: Tin đã cập nhật; thay đổi trường quan trọng tạo phiên bản chờ duyệt }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { description: Không tìm thấy tin thuộc chủ trọ }
+        '200':
+          description: Tin đã cập nhật; thay đổi trường quan trọng tạo phiên bản chờ duyệt
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Không tìm thấy tin thuộc chủ trọ
   /listings/{id}/location:
     patch:
       operationId: updateOwnListingLocation
       summary: Chủ trọ cập nhật ghim trên tin đang công khai của mình
-      description: Chỉ sửa tọa độ phiên bản đã duyệt mới nhất, không tạo phiên bản duyệt lại. Quy tắc này cần PO xác nhận trước production.
-      security: [{ bearerAuth: [] }]
-      parameters: [{ name: id, in: path, required: true, schema: { type: string, pattern: '^\d+$' } }]
+      description: >-
+        Chỉ sửa tọa độ phiên bản đã duyệt mới nhất, không tạo phiên bản duyệt lại. Quy tắc này cần PO xác nhận
+        trước production.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^\d+$
       requestBody:
         required: true
         content:
@@ -172,67 +286,119 @@ paths:
               type: object
               additionalProperties: false
               required: [latitude, longitude]
-              properties:
-                latitude: { type: number, minimum: -90, maximum: 90 }
-                longitude: { type: number, minimum: -180, maximum: 180 }
+              properties: {latitude: {type: number, minimum: -90, maximum: 90}, longitude: {type: number, minimum: -180, maximum: 180}}
       responses:
-        '200': { description: "Vị trí đã cập nhật; response có id, latitude và longitude" }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { description: Không tìm thấy tin thuộc chủ trọ }
-        '409': { description: Tin không ở trạng thái được công khai }
+        '200':
+          description: Vị trí đã cập nhật; response có id, latitude và longitude
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Không tìm thấy tin thuộc chủ trọ
+        '409':
+          description: Tin không ở trạng thái được công khai
   /me/favorites:
     get:
       operationId: listMyFavorites
       summary: Sinh viên xem các tin đã lưu, còn được công khai
-      security: [{ bearerAuth: [] }]
+      security:
+        - bearerAuth: []
       responses:
         '200':
           description: Danh sách tin công khai đã lưu của sinh viên hiện tại
           content:
             application/json:
-              schema: { type: array, items: { $ref: '#/components/schemas/Listing' } }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+              schema: {type: array, items: {$ref: '#/components/schemas/Listing'}}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /listings/{id}/favorite:
-    parameters: [{ name: id, in: path, required: true, schema: { type: string, pattern: '^\d+$' } }]
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^\d+$
     put:
       operationId: saveFavorite
       summary: Lưu tin đang công khai (lặp an toàn)
-      security: [{ bearerAuth: [] }]
+      security:
+        - bearerAuth: []
       responses:
-        '200': { description: Tin đã lưu; lặp lại không tạo bản ghi trùng, content: { application/json: { schema: { $ref: '#/components/schemas/FavoriteResult' } } } }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { description: Tin không tồn tại hoặc không công khai }
+        '200':
+          description: Tin đã lưu; lặp lại không tạo bản ghi trùng
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FavoriteResult'}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Tin không tồn tại hoặc không công khai
     delete:
       operationId: removeFavorite
       summary: Bỏ lưu tin (lặp an toàn)
-      security: [{ bearerAuth: [] }]
+      security:
+        - bearerAuth: []
       responses:
-        '200': { description: Tin đã bỏ lưu hoặc chưa được lưu, content: { application/json: { schema: { $ref: '#/components/schemas/FavoriteResult' } } } }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Tin đã bỏ lưu hoặc chưa được lưu
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FavoriteResult'}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /listings/{id}/contact:
     get:
       operationId: getListingContact
       summary: Sinh viên đăng nhập xem thông tin liên hệ của tin công khai
-      description: Thông tin liên hệ không xuất hiện trong danh sách hoặc chi tiết công khai. Quyền xem trực tiếp cần PO xác nhận trước production.
-      security: [{ bearerAuth: [] }]
-      parameters: [{ name: id, in: path, required: true, schema: { type: string, pattern: '^\d+$' } }]
+      description: >-
+        Thông tin liên hệ không xuất hiện trong danh sách hoặc chi tiết công khai. Quyền xem trực tiếp cần PO
+        xác nhận trước production.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^\d+$
       responses:
-        '200': { description: Thông tin liên hệ đã giải mã, content: { application/json: { schema: { $ref: '#/components/schemas/ListingContact' } } } }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { description: Tin không tồn tại hoặc không công khai }
-        '503': { description: Cấu hình giải mã liên hệ chưa sẵn sàng }
+        '200':
+          description: Thông tin liên hệ đã giải mã
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ListingContact'}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Tin không tồn tại hoặc không công khai
+        '503':
+          description: Cấu hình giải mã liên hệ chưa sẵn sàng
   /listings/{id}/contact-requests:
     post:
       operationId: createListingContactRequest
       summary: Sinh viên gửi yêu cầu liên hệ cho chủ trọ
-      security: [{ bearerAuth: [] }]
-      parameters: [{ name: id, in: path, required: true, schema: { type: string, pattern: '^\d+$' } }]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^\d+$
       requestBody:
         required: true
         content:
@@ -241,511 +407,1171 @@ paths:
               type: object
               additionalProperties: false
               required: [message]
-              properties:
-                message: { type: string, minLength: 1, maxLength: 300 }
+              properties: {message: {type: string, minLength: 1, maxLength: 300}}
       responses:
-        '201': { description: "Yêu cầu đã được lưu; không gửi email", content: { application/json: { schema: { $ref: '#/components/schemas/ContactRequest' } } } }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { description: Tin không tồn tại hoặc không công khai }
+        '201':
+          description: Yêu cầu đã được lưu; không gửi email
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContactRequest'}
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Tin không tồn tại hoặc không công khai
   /me/contact-requests:
     get:
       operationId: listMyContactRequests
       summary: Sinh viên xem yêu cầu liên hệ đã gửi
-      security: [{ bearerAuth: [] }]
+      security:
+        - bearerAuth: []
       responses:
-        '200': { description: Các yêu cầu của tài khoản hiện tại, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ContactRequest' } } } } }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Các yêu cầu của tài khoản hiện tại
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/ContactRequest'}}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /landlord/contact-requests:
     get:
       operationId: listLandlordContactRequests
       summary: Chủ trọ xem yêu cầu nhận được từ tin của mình
-      security: [{ bearerAuth: [] }]
+      security:
+        - bearerAuth: []
       responses:
-        '200': { description: Các yêu cầu gửi tới tin của chủ trọ hiện tại, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ContactRequest' } } } } }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Các yêu cầu gửi tới tin của chủ trọ hiện tại
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/ContactRequest'}}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /listings/{id}/hide:
     post:
       operationId: hideOwnListing
       summary: Chủ trọ ẩn tin của mình
-      security: [{ bearerAuth: [] }]
-      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
       responses:
-        '201': { description: Tin đã ẩn }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '201':
+          description: Tin đã ẩn
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /listings/{id}/availability:
     patch:
       operationId: setListingAvailability
       summary: Chủ trọ cập nhật còn hoặc hết phòng
-      security: [{ bearerAuth: [] }]
-      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
       requestBody:
         required: true
         content:
           application/json:
-            schema: { type: object, additionalProperties: false, required: [available], properties: { available: { type: boolean } } }
+            schema:
+              type: object
+              additionalProperties: false
+              required: [available]
+              properties: {available: {type: boolean}}
       responses:
-        '200': { description: Tình trạng phòng đã cập nhật }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Tình trạng phòng đã cập nhật
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /listings/mine/{id}:
     get:
       operationId: getOwnListing
       summary: Chủ trọ xem tin của mình, gồm liên hệ đã giải mã
-      security: [{ bearerAuth: [] }]
-      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
       responses:
-        '200': { description: Chi tiết tin thuộc chủ trọ đã xác thực }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { description: Không tìm thấy tin thuộc chủ trọ }
+        '200':
+          description: Chi tiết tin thuộc chủ trọ đã xác thực
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Không tìm thấy tin thuộc chủ trọ
   /listings/mine:
     get:
       operationId: listOwnListings
-      security: [{ bearerAuth: [] }]
+      security:
+        - bearerAuth: []
       responses:
         '200':
           description: Phiên bản mới nhất của mỗi tin thuộc chủ trọ
           content:
             application/json:
-              schema:
-                type: array
-                items:
-                  allOf:
-                    - $ref: '#/components/schemas/ListingFields'
-                    - type: object
-                      properties:
-                        status: { type: string, enum: [draft, pending_review, approved, rejected] }
-                        rejectionReason: { type: string, nullable: true }
-        '403': { $ref: '#/components/responses/Forbidden' }
+              schema: {type: array, items: {allOf: [{$ref: '#/components/schemas/ListingFields'}, {type: object, properties: {status: {type: string, enum: [draft, pending_review, approved, rejected]}, rejectionReason: {type: string, nullable: true}}}]}}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /listings/moderation/pending:
     get:
       operationId: getPendingListings
       summary: Admin xem hàng đợi kiểm duyệt
-      security: [{ bearerAuth: [] }]
+      security:
+        - bearerAuth: []
       responses:
         '200':
           description: Danh sách phiên bản chờ duyệt
           content:
             application/json:
-              schema:
-                type: array
-                items:
-                  allOf:
-                    - $ref: '#/components/schemas/ListingFields'
-                    - type: object
-                      required: [versionId, status]
-                      properties:
-                        versionId: { type: string }
-                        submittedAt: { type: string, format: date-time }
-                        status: { type: string, enum: [pending_review] }
-        '403': { $ref: '#/components/responses/Forbidden' }
+              schema: {type: array, items: {allOf: [{$ref: '#/components/schemas/ListingFields'}, {type: object, required: [versionId, status], properties: {versionId: {type: string}, submittedAt: {type: string, format: date-time}, status: {type: string, enum: [pending_review]}}}]}}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /listings/moderation/{versionId}/approve:
     post:
       operationId: approveListing
       summary: Admin duyệt một phiên bản đang chờ
-      security: [{ bearerAuth: [] }]
-      parameters: [{ name: versionId, in: path, required: true, schema: { type: string } }]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: versionId
+          in: path
+          required: true
+          schema:
+            type: string
       responses:
-        '201': { description: Đã duyệt và ghi audit trong cùng transaction }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { description: Phiên bản không còn chờ duyệt }
+        '201':
+          description: Đã duyệt và ghi audit trong cùng transaction
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Phiên bản không còn chờ duyệt
   /listings/moderation/{versionId}/reject:
     post:
       operationId: rejectListing
       summary: Admin từ chối phiên bản với lý do bắt buộc
-      security: [{ bearerAuth: [] }]
-      parameters: [{ name: versionId, in: path, required: true, schema: { type: string } }]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: versionId
+          in: path
+          required: true
+          schema:
+            type: string
       requestBody:
         required: true
         content:
           application/json:
-            schema: { type: object, additionalProperties: false, required: [reason], properties: { reason: { type: string, minLength: 1 } } }
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties: {reason: {type: string, minLength: 1}}
       responses:
-        '201': { description: Đã từ chối và ghi audit }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { description: Phiên bản không còn chờ duyệt }
+        '201':
+          description: Đã từ chối và ghi audit
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Phiên bản không còn chờ duyệt
   /admin/accounts/{accountId}/lock:
     post:
-      summary: "Khóa tài khoản và vô hiệu hóa phiên"
-      security: [{ bearerAuth: [] }]
+      summary: Khóa tài khoản và vô hiệu hóa phiên
+      security:
+        - bearerAuth: []
       parameters:
-        - {"name":"accountId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
       requestBody:
         required: true
         content:
           application/json:
-            schema: {"type":"object","required":["reason"],"properties":{"reason":{"type":"string","minLength":1,"maxLength":2000}}}
+            schema:
+              type: object
+              required: [reason]
+              properties: {reason: {type: string, minLength: 1, maxLength: 2000}}
       responses:
-        "201":
+        '201':
           description: Thành công
           content:
             application/json:
-              schema: {"type":"object","required":["id","status"],"properties":{"id":{"type":"string"},"status":{"type":"string","enum":["active","locked"]}}}
-        "400":
+              schema: {type: object, required: [id, status], properties: {id: {type: string}, status: {type: string, enum: [active, locked]}}}
+        '400':
           description: Dữ liệu không hợp lệ
-        "401":
+        '401':
           description: Yêu cầu xác thực
-        "403":
+        '403':
           description: Sai quyền
-        "404":
+        '404':
           description: Không tìm thấy tài nguyên
-        "409":
+        '409':
           description: Xung đột trạng thái
   /admin/accounts/{accountId}/unlock:
     post:
-      summary: "Mở khóa tài khoản"
-      security: [{ bearerAuth: [] }]
+      summary: Mở khóa tài khoản
+      security:
+        - bearerAuth: []
       parameters:
-        - {"name":"accountId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
       requestBody:
         required: true
         content:
           application/json:
-            schema: {"type":"object","required":["reason"],"properties":{"reason":{"type":"string","minLength":1,"maxLength":2000}}}
+            schema:
+              type: object
+              required: [reason]
+              properties: {reason: {type: string, minLength: 1, maxLength: 2000}}
       responses:
-        "201":
+        '201':
           description: Thành công
           content:
             application/json:
-              schema: {"type":"object","required":["id","status"],"properties":{"id":{"type":"string"},"status":{"type":"string","enum":["active","locked"]}}}
-        "400":
+              schema: {type: object, required: [id, status], properties: {id: {type: string}, status: {type: string, enum: [active, locked]}}}
+        '400':
           description: Dữ liệu không hợp lệ
-        "401":
+        '401':
           description: Yêu cầu xác thực
-        "403":
+        '403':
           description: Sai quyền
-        "404":
+        '404':
           description: Không tìm thấy tài nguyên
-        "409":
+        '409':
           description: Xung đột trạng thái
   /admin/listings/{listingId}/hide:
     post:
-      summary: "Ẩn tin vi phạm"
-      security: [{ bearerAuth: [] }]
+      summary: Ẩn tin vi phạm
+      security:
+        - bearerAuth: []
       parameters:
-        - {"name":"listingId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$"}}
+        - name: listingId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[1-9][0-9]{0,18}$
       requestBody:
         required: true
         content:
           application/json:
-            schema: {"type":"object","required":["reason"],"properties":{"reason":{"type":"string","minLength":1,"maxLength":2000}}}
+            schema:
+              type: object
+              required: [reason]
+              properties: {reason: {type: string, minLength: 1, maxLength: 2000}}
       responses:
-        "201":
+        '201':
           description: Thành công
           content:
             application/json:
-              schema: {"type":"object","required":["id","hidden"],"properties":{"id":{"type":"string"},"hidden":{"type":"boolean"}}}
-        "400":
+              schema: {type: object, required: [id, hidden], properties: {id: {type: string}, hidden: {type: boolean}}}
+        '400':
           description: Dữ liệu không hợp lệ
-        "401":
+        '401':
           description: Yêu cầu xác thực
-        "403":
+        '403':
           description: Sai quyền
-        "404":
+        '404':
           description: Không tìm thấy tài nguyên
   /listings/{listingId}/reviews:
     get:
-      summary: "Xem đánh giá công khai và điểm trung bình"
+      summary: Xem đánh giá công khai và điểm trung bình
       security: []
       parameters:
-        - {"name":"listingId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$"}}
+        - name: listingId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[1-9][0-9]{0,18}$
       responses:
-        "200":
+        '200':
           description: Thành công
           content:
             application/json:
-              schema: {"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"listingId":{"type":"string"},"rating":{"type":"integer","minimum":1,"maximum":5},"comment":{"type":"string"},"createdAt":{"type":"string","format":"date-time"}},"required":["id","listingId","rating","comment","createdAt"]}},"averageRating":{"type":"number","nullable":true},"sampleSize":{"type":"integer"}},"required":["items","averageRating","sampleSize"]}
-        "400":
+              schema: {type: object, properties: {items: {type: array, items: {type: object, properties: {id: {type: string}, listingId: {type: string}, rating: {type: integer, minimum: 1, maximum: 5}, comment: {type: string}, createdAt: {type: string, format: date-time}}, required: [id, listingId, rating, comment, createdAt]}}, averageRating: {type: number, nullable: true}, sampleSize: {type: integer}}, required: [items, averageRating, sampleSize]}
+        '400':
           description: Dữ liệu không hợp lệ
-        "404":
+        '404':
           description: Không tìm thấy tài nguyên
     post:
-      summary: "Sinh viên đánh giá phòng một lần"
-      security: [{ bearerAuth: [] }]
+      summary: Sinh viên đánh giá phòng một lần
+      security:
+        - bearerAuth: []
       parameters:
-        - {"name":"listingId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$"}}
+        - name: listingId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[1-9][0-9]{0,18}$
       requestBody:
         required: true
         content:
           application/json:
-            schema: {"type":"object","properties":{"rating":{"type":"integer","minimum":1,"maximum":5},"comment":{"type":"string","minLength":1,"maxLength":2000}},"required":["rating","comment"]}
+            schema:
+              type: object
+              properties: {rating: {type: integer, minimum: 1, maximum: 5}, comment: {type: string, minLength: 1, maxLength: 2000}}
+              required: [rating, comment]
       responses:
-        "201":
+        '201':
           description: Thành công
           content:
             application/json:
-              schema: {"type":"object","properties":{"id":{"type":"string"},"listingId":{"type":"string"},"rating":{"type":"integer","minimum":1,"maximum":5},"comment":{"type":"string"},"createdAt":{"type":"string","format":"date-time"}},"required":["id","listingId","rating","comment","createdAt"]}
-        "400":
+              schema: {type: object, properties: {id: {type: string}, listingId: {type: string}, rating: {type: integer, minimum: 1, maximum: 5}, comment: {type: string}, createdAt: {type: string, format: date-time}}, required: [id, listingId, rating, comment, createdAt]}
+        '400':
           description: Dữ liệu không hợp lệ
-        "401":
+        '401':
           description: Yêu cầu xác thực
-        "403":
+        '403':
           description: Sai quyền
-        "404":
+        '404':
           description: Không tìm thấy tài nguyên
-        "409":
+        '409':
           description: Xung đột trạng thái
   /admin/reviews/{reviewId}/hide:
     post:
-      summary: "Quản trị viên ẩn đánh giá và ghi nhật ký"
-      security: [{ bearerAuth: [] }]
+      summary: Quản trị viên ẩn đánh giá và ghi nhật ký
+      security:
+        - bearerAuth: []
       parameters:
-        - {"name":"reviewId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$"}}
+        - name: reviewId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[1-9][0-9]{0,18}$
       requestBody:
         required: true
         content:
           application/json:
-            schema: {"type":"object","required":["reason"],"properties":{"reason":{"type":"string","minLength":1,"maxLength":2000}}}
+            schema:
+              type: object
+              required: [reason]
+              properties: {reason: {type: string, minLength: 1, maxLength: 2000}}
       responses:
-        "201":
+        '201':
           description: Thành công
           content:
             application/json:
-              schema: {"type":"object","properties":{"id":{"type":"string"},"hidden":{"type":"boolean"}},"required":["id","hidden"]}
-        "400":
+              schema: {type: object, properties: {id: {type: string}, hidden: {type: boolean}}, required: [id, hidden]}
+        '400':
           description: Dữ liệu không hợp lệ
-        "401":
+        '401':
           description: Yêu cầu xác thực
-        "403":
+        '403':
           description: Sai quyền
-        "404":
+        '404':
           description: Không tìm thấy tài nguyên
-        "409":
+        '409':
           description: Xung đột trạng thái
   /reports:
     post:
-      summary: "Sinh viên báo cáo tin hoặc đánh giá công khai"
-      security: [{ bearerAuth: [] }]
+      summary: Sinh viên báo cáo tin hoặc đánh giá công khai
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         content:
           application/json:
-            schema: {"type":"object","properties":{"targetType":{"type":"string","enum":["listing","review"]},"targetId":{"type":"string"},"description":{"type":"string"},"reason":{"type":"string"}},"required":["targetType","targetId","reason"]}
+            schema:
+              type: object
+              properties: {targetType: {type: string, enum: [listing, review]}, targetId: {type: string}, description: {type: string}, reason: {type: string}}
+              required: [targetType, targetId, reason]
       responses:
-        "201":
+        '201':
           description: Thành công
           content:
             application/json:
-              schema: {"type":"object","properties":{"id":{"type":"string"},"targetType":{"type":"string","enum":["listing","review"]},"targetId":{"type":"string"},"targetTitle":{"type":"string"},"reason":{"type":"string"},"status":{"type":"string","enum":["new","in_progress","resolved"]},"createdAt":{"type":"string"},"updatedAt":{"type":"string"}},"required":["id","targetType","targetId","targetTitle","reason","status","createdAt","updatedAt"]}
-        "400":
+              schema: {type: object, properties: {id: {type: string}, targetType: {type: string, enum: [listing, review]}, targetId: {type: string}, targetTitle: {type: string}, reason: {type: string}, status: {type: string, enum: [new, in_progress, resolved]}, createdAt: {type: string}, updatedAt: {type: string}, description: {type: string}}, required: [id, targetType, targetId, targetTitle, reason, status, createdAt, updatedAt]}
+        '400':
           description: Dữ liệu không hợp lệ
-        "401":
+        '401':
           description: Yêu cầu xác thực
-        "403":
+        '403':
           description: Sai quyền
-        "404":
+        '404':
           description: Không tìm thấy tài nguyên
   /admin/reports:
     get:
-      summary: "Danh sách báo cáo dành cho quản trị viên"
-      security: [{ bearerAuth: [] }]
+      summary: Danh sách báo cáo dành cho quản trị viên
+      security:
+        - bearerAuth: []
       parameters:
-        - {"name":"page","in":"query","schema":{"type":"integer","minimum":1,"maximum":100000}}
-        - {"name":"pageSize","in":"query","schema":{"type":"integer","minimum":1,"maximum":100}}
-        - {"name":"status","in":"query","schema":{"type":"string","enum":["new","in_progress","resolved"]}}
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - new
+              - in_progress
+              - resolved
       responses:
-        "200":
+        '200':
           description: Thành công
           content:
             application/json:
-              schema: {"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"targetType":{"type":"string","enum":["listing","review"]},"targetId":{"type":"string"},"targetTitle":{"type":"string"},"reason":{"type":"string"},"status":{"type":"string","enum":["new","in_progress","resolved"]},"createdAt":{"type":"string"},"updatedAt":{"type":"string"}},"required":["id","targetType","targetId","targetTitle","reason","status","createdAt","updatedAt"]}},"page":{"type":"integer"},"pageSize":{"type":"integer"},"total":{"type":"integer"}},"required":["items","page","pageSize","total"]}
-        "400":
+              schema: {type: object, properties: {items: {type: array, items: {type: object, properties: {id: {type: string}, targetType: {type: string, enum: [listing, review]}, targetId: {type: string}, targetTitle: {type: string}, reason: {type: string}, status: {type: string, enum: [new, in_progress, resolved]}, createdAt: {type: string}, updatedAt: {type: string}}, required: [id, targetType, targetId, targetTitle, reason, status, createdAt, updatedAt]}}, page: {type: integer}, pageSize: {type: integer}, total: {type: integer}}, required: [items, page, pageSize, total]}
+        '400':
           description: Dữ liệu không hợp lệ
-        "401":
+        '401':
           description: Yêu cầu xác thực
-        "403":
+        '403':
           description: Sai quyền
   /admin/reports/{reportId}/status:
     patch:
-      summary: "Cập nhật báo cáo và ghi nhật ký"
-      security: [{ bearerAuth: [] }]
+      summary: Cập nhật báo cáo và ghi nhật ký
+      security:
+        - bearerAuth: []
       parameters:
-        - {"name":"reportId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$"}}
+        - name: reportId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[1-9][0-9]{0,18}$
       requestBody:
         required: true
         content:
           application/json:
-            schema: {"type":"object","properties":{"status":{"type":"string","enum":["in_progress","resolved"]},"reason":{"type":"string"}},"required":["status","reason"]}
+            schema:
+              type: object
+              properties: {status: {type: string, enum: [in_progress, resolved]}, reason: {type: string}}
+              required: [status, reason]
       responses:
-        "200":
+        '200':
           description: Thành công
           content:
             application/json:
-              schema: {"type":"object","properties":{"id":{"type":"string"},"targetType":{"type":"string","enum":["listing","review"]},"targetId":{"type":"string"},"targetTitle":{"type":"string"},"reason":{"type":"string"},"status":{"type":"string","enum":["new","in_progress","resolved"]},"createdAt":{"type":"string"},"updatedAt":{"type":"string"}},"required":["id","targetType","targetId","targetTitle","reason","status","createdAt","updatedAt"]}
-        "400":
+              schema: {type: object, properties: {id: {type: string}, targetType: {type: string, enum: [listing, review]}, targetId: {type: string}, targetTitle: {type: string}, reason: {type: string}, status: {type: string, enum: [new, in_progress, resolved]}, createdAt: {type: string}, updatedAt: {type: string}}, required: [id, targetType, targetId, targetTitle, reason, status, createdAt, updatedAt]}
+        '400':
           description: Dữ liệu không hợp lệ
-        "401":
+        '401':
           description: Yêu cầu xác thực
-        "403":
+        '403':
           description: Sai quyền
-        "404":
+        '404':
           description: Không tìm thấy tài nguyên
-        "409":
+        '409':
           description: Xung đột trạng thái
   /admin/handling-log:
     get:
-      summary: "Đọc nhật ký xử lý vi phạm"
-      security: [{ bearerAuth: [] }]
+      summary: Đọc nhật ký xử lý vi phạm
+      security:
+        - bearerAuth: []
       parameters:
-        - {"name":"page","in":"query","schema":{"type":"integer","minimum":1,"maximum":100000}}
-        - {"name":"pageSize","in":"query","schema":{"type":"integer","minimum":1,"maximum":100}}
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
       responses:
-        "200":
+        '200':
           description: Thành công
           content:
             application/json:
-              schema: {"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"actorId":{"type":"string"},"action":{"type":"string"},"targetType":{"type":"string"},"targetId":{"type":"string"},"reason":{"type":"string"},"occurredAt":{"type":"string"}},"required":["id","actorId","action","targetType","targetId","reason","occurredAt"]}},"page":{"type":"integer"},"pageSize":{"type":"integer"},"total":{"type":"integer"}},"required":["items","page","pageSize","total"]}
-        "400":
+              schema: {type: object, properties: {items: {type: array, items: {type: object, properties: {id: {type: string}, actorId: {type: string}, action: {type: string}, targetType: {type: string}, targetId: {type: string}, reason: {type: string}, occurredAt: {type: string}}, required: [id, actorId, action, targetType, targetId, reason, occurredAt]}}, page: {type: integer}, pageSize: {type: integer}, total: {type: integer}}, required: [items, page, pageSize, total]}
+        '400':
           description: Dữ liệu không hợp lệ
-        "401":
+        '401':
           description: Yêu cầu xác thực
-        "403":
+        '403':
           description: Sai quyền
   /admin/accounts:
     get:
-      summary: "Danh sách tài khoản phục vụ xử lý vi phạm"
-      security: [{ bearerAuth: [] }]
+      summary: Danh sách tài khoản phục vụ xử lý vi phạm
+      security:
+        - bearerAuth: []
       parameters:
-        - {"name":"page","in":"query","schema":{"type":"integer","minimum":1,"maximum":100000}}
-        - {"name":"pageSize","in":"query","schema":{"type":"integer","minimum":1,"maximum":100}}
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
       responses:
-        "200":
+        '200':
           description: Thành công
           content:
             application/json:
-              schema: {"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"email":{"type":"string"},"role":{"type":"string"},"status":{"type":"string"},"createdAt":{"type":"string"}},"required":["id","email","role","status","createdAt"]}},"page":{"type":"integer"},"pageSize":{"type":"integer"},"total":{"type":"integer"}},"required":["items","page","pageSize","total"]}
-        "400":
+              schema: {type: object, properties: {items: {type: array, items: {type: object, properties: {id: {type: string}, email: {type: string}, role: {type: string}, status: {type: string}, createdAt: {type: string}}, required: [id, email, role, status, createdAt]}}, page: {type: integer}, pageSize: {type: integer}, total: {type: integer}}, required: [items, page, pageSize, total]}
+        '400':
           description: Dữ liệu không hợp lệ
-        "401":
+        '401':
           description: Yêu cầu xác thực
-        "403":
+        '403':
           description: Sai quyền
   /admin/listings:
     get:
-      summary: "Danh sách tin phục vụ xử lý vi phạm"
-      security: [{ bearerAuth: [] }]
+      summary: Danh sách tin phục vụ xử lý vi phạm
+      security:
+        - bearerAuth: []
       parameters:
-        - {"name":"page","in":"query","schema":{"type":"integer","minimum":1,"maximum":100000}}
-        - {"name":"pageSize","in":"query","schema":{"type":"integer","minimum":1,"maximum":100}}
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
       responses:
-        "200":
+        '200':
           description: Thành công
           content:
             application/json:
-              schema: {"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"ownerId":{"type":"string"},"title":{"type":"string"},"status":{"type":"string"},"hidden":{"type":"boolean"},"available":{"type":"boolean"},"public":{"type":"boolean"},"version":{"type":"integer"},"description":{"type":"string"},"area":{"type":"object","properties":{"id":{"type":"string"},"code":{"type":"string"},"name":{"type":"string"}},"required":["id","code","name"]},"monthlyRentVnd":{"type":"string"},"sizeM2":{"type":"string"},"address":{"type":"string"},"latitude":{"type":"string","nullable":true},"longitude":{"type":"string","nullable":true},"images":{"type":"array","items":{"type":"string"}}},"required":["id","ownerId","title","status","hidden","available","public","version","description","area","monthlyRentVnd","sizeM2","address","latitude","longitude","images"]}},"page":{"type":"integer"},"pageSize":{"type":"integer"},"total":{"type":"integer"}},"required":["items","page","pageSize","total"]}
-        "400":
+              schema: {type: object, properties: {items: {type: array, items: {type: object, properties: {id: {type: string}, ownerId: {type: string}, title: {type: string}, status: {type: string}, hidden: {type: boolean}, available: {type: boolean}, public: {type: boolean}, version: {type: integer}, description: {type: string}, area: {type: object, properties: {id: {type: string}, code: {type: string}, name: {type: string}}, required: [id, code, name]}, monthlyRentVnd: {type: string}, sizeM2: {type: string}, address: {type: string}, latitude: {type: string, nullable: true}, longitude: {type: string, nullable: true}, images: {type: array, items: {type: string}}}, required: [id, ownerId, title, status, hidden, available, public, version, description, area, monthlyRentVnd, sizeM2, address, latitude, longitude, images]}}, page: {type: integer}, pageSize: {type: integer}, total: {type: integer}}, required: [items, page, pageSize, total]}
+        '400':
           description: Dữ liệu không hợp lệ
-        "401":
+        '401':
           description: Yêu cầu xác thực
-        "403":
+        '403':
           description: Sai quyền
   /admin/reviews:
     get:
-      summary: "Danh sách đánh giá phục vụ xử lý vi phạm"
-      security: [{ bearerAuth: [] }]
+      summary: Danh sách đánh giá phục vụ xử lý vi phạm
+      security:
+        - bearerAuth: []
       parameters:
-        - {"name":"page","in":"query","schema":{"type":"integer","minimum":1,"maximum":100000}}
-        - {"name":"pageSize","in":"query","schema":{"type":"integer","minimum":1,"maximum":100}}
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
       responses:
-        "200":
+        '200':
           description: Thành công
           content:
             application/json:
-              schema: {"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"listingId":{"type":"string"},"listingTitle":{"type":"string"},"rating":{"type":"integer"},"comment":{"type":"string"},"hidden":{"type":"boolean"},"createdAt":{"type":"string"},"authorId":{"type":"string","format":"uuid"}},"required":["id","listingId","listingTitle","rating","comment","hidden","createdAt","authorId"]}},"page":{"type":"integer"},"pageSize":{"type":"integer"},"total":{"type":"integer"}},"required":["items","page","pageSize","total"]}
-        "400":
+              schema: {type: object, properties: {items: {type: array, items: {type: object, properties: {id: {type: string}, listingId: {type: string}, listingTitle: {type: string}, rating: {type: integer}, comment: {type: string}, hidden: {type: boolean}, createdAt: {type: string}, authorId: {type: string, format: uuid}}, required: [id, listingId, listingTitle, rating, comment, hidden, createdAt, authorId]}}, page: {type: integer}, pageSize: {type: integer}, total: {type: integer}}, required: [items, page, pageSize, total]}
+        '400':
           description: Dữ liệu không hợp lệ
-        "401":
+        '401':
           description: Yêu cầu xác thực
-        "403":
+        '403':
           description: Sai quyền
   /admin/analytics:
     $ref: '#/paths/~1admin~1stats'
   /admin/stats:
     get:
-      summary: "Thống kê quản trị theo kỳ [from, to)"
-      security: [{ bearerAuth: [] }]
+      summary: Thống kê quản trị theo kỳ [from, to)
+      security:
+        - bearerAuth: []
       parameters:
-        - {"name":"from","in":"query","required":true,"schema":{"type":"string","format":"date-time"}}
-        - {"name":"to","in":"query","required":true,"schema":{"type":"string","format":"date-time"}}
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
       responses:
-        "200":
+        '200':
           description: Thành công
           content:
             application/json:
-              schema: {"type":"object","properties":{"period":{"type":"object","properties":{"from":{"type":"string","format":"date-time"},"to":{"type":"string","format":"date-time"}},"required":["from","to"]},"listingCounts":{"type":"array","items":{"type":"object","properties":{"areaId":{"type":"string"},"areaName":{"type":"string"},"status":{"type":"string"},"count":{"type":"integer","minimum":0}},"required":["areaId","areaName","status","count"]}},"roomPrices":{"type":"object","properties":{"sampleSize":{"type":"integer","minimum":0},"averageVnd":{"type":"number","nullable":true}},"required":["sampleSize","averageVnd"]},"interactions":{"type":"object","properties":{"saveCount":{"type":"integer","minimum":0},"contactCount":{"type":"integer","minimum":0}},"required":["saveCount","contactCount"]},"reportCounts":{"type":"array","items":{"type":"object","properties":{"status":{"type":"string"},"count":{"type":"integer","minimum":0}},"required":["status","count"]}},"reviewTime":{"type":"object","properties":{"sampleSize":{"type":"integer","minimum":0},"averageSeconds":{"type":"number","nullable":true}},"required":["sampleSize","averageSeconds"]},"chatUsage":{"type":"object","properties":{"status":{"type":"string","enum":["available","unavailable"]},"count":{"type":"integer","minimum":0,"nullable":true}},"required":["status","count"]}},"required":["period","listingCounts","roomPrices","interactions","reportCounts","reviewTime","chatUsage"]}
-        "400":
+              schema: {type: object, properties: {period: {type: object, properties: {from: {type: string, format: date-time}, to: {type: string, format: date-time}}, required: [from, to]}, listingCounts: {type: array, items: {type: object, properties: {areaId: {type: string}, areaName: {type: string}, status: {type: string}, count: {type: integer, minimum: 0}}, required: [areaId, areaName, status, count]}}, roomPrices: {type: object, properties: {sampleSize: {type: integer, minimum: 0}, averageVnd: {type: number, nullable: true}}, required: [sampleSize, averageVnd]}, interactions: {type: object, properties: {saveCount: {type: integer, minimum: 0}, contactCount: {type: integer, minimum: 0}}, required: [saveCount, contactCount]}, reportCounts: {type: array, items: {type: object, properties: {status: {type: string}, count: {type: integer, minimum: 0}}, required: [status, count]}}, reviewTime: {type: object, properties: {sampleSize: {type: integer, minimum: 0}, averageSeconds: {type: number, nullable: true}}, required: [sampleSize, averageSeconds]}, chatUsage: {type: object, properties: {status: {type: string, enum: [available, unavailable]}, count: {type: integer, minimum: 0, nullable: true}}, required: [status, count]}, totalAccounts: {type: integer}, contactViews: {type: integer}, priceDistribution: {type: array, items: {type: object, properties: {band: {type: string}, count: {type: integer}}}}}, required: [period, listingCounts, roomPrices, interactions, reportCounts, reviewTime, chatUsage]}
+        '400':
           description: Dữ liệu không hợp lệ
-        "401":
+        '401':
           description: Yêu cầu xác thực
-        "403":
+        '403':
           description: Sai quyền
   /reviews:
-    post: {"summary":"Tạo đánh giá","security":[{"bearerAuth":[]}],"parameters":[],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["listingId","rating","comment"],"properties":{"listingId":{"type":"string"},"rating":{"type":"integer","minimum":1,"maximum":5},"comment":{"type":"string"}}}}}},"responses":{"201":{"description":"Tạo đánh giá","content":{"application/json":{"schema":{"type":"object"}}}}}}
-    patch: {"summary":"Sửa đánh giá cá nhân","security":[{"bearerAuth":[]}],"parameters":[],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["listingId","rating","comment"],"properties":{"listingId":{"type":"string"},"rating":{"type":"integer","minimum":1,"maximum":5},"comment":{"type":"string"}}}}}},"responses":{"200":{"description":"Sửa đánh giá cá nhân","content":{"application/json":{"schema":{"type":"object"}}}}}}
+    post:
+      summary: Tạo đánh giá
+      security:
+        - bearerAuth: []
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [listingId, rating, comment]
+              properties: {listingId: {type: string}, rating: {type: integer, minimum: 1, maximum: 5}, comment: {type: string}}
+      responses:
+        '201':
+          description: Tạo đánh giá
+          content:
+            application/json:
+              schema: {type: object, properties: {id: {type: string}, listingId: {type: string}, rating: {type: integer}, comment: {type: string}, createdAt: {type: string, format: date-time}}}
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    patch:
+      summary: Sửa đánh giá cá nhân
+      security:
+        - bearerAuth: []
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [listingId, rating, comment]
+              properties: {listingId: {type: string}, rating: {type: integer, minimum: 1, maximum: 5}, comment: {type: string}}
+      responses:
+        '200':
+          description: Sửa đánh giá cá nhân
+          content:
+            application/json:
+              schema: {type: object, properties: {id: {type: string}, listingId: {type: string}, rating: {type: integer}, comment: {type: string}, createdAt: {type: string, format: date-time}}}
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /reviews/mine:
-    get: {"summary":"Danh sách reviews/mine","security":[{"bearerAuth":[]}],"parameters":[],"responses":{"200":{"description":"Danh sách reviews/mine","content":{"application/json":{"schema":{"type":"array","items":{"type":"object"}}}}}}}
+    get:
+      summary: Danh sách reviews/mine
+      security:
+        - bearerAuth: []
+      parameters: []
+      responses:
+        '200':
+          description: Danh sách reviews/mine
+          content:
+            application/json:
+              schema: {type: array, items: {type: object, properties: {id: {type: string}, listingId: {type: string}, rating: {type: integer}, comment: {type: string}, createdAt: {type: string, format: date-time}, hidden: {type: boolean}}}}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /reports/mine:
-    get: {"summary":"Danh sách reports/mine","security":[{"bearerAuth":[]}],"parameters":[],"responses":{"200":{"description":"Danh sách reports/mine","content":{"application/json":{"schema":{"type":"array","items":{"type":"object"}}}}}}}
+    get:
+      summary: Danh sách reports/mine
+      security:
+        - bearerAuth: []
+      parameters: []
+      responses:
+        '200':
+          description: Danh sách reports/mine
+          content:
+            application/json:
+              schema: {type: array, items: {type: object, properties: {id: {type: string}, targetType: {type: string, enum: [listing, review]}, targetId: {type: string}, targetTitle: {type: string}, reason: {type: string}, status: {type: string, enum: [new, processing, resolved]}, createdAt: {type: string}, updatedAt: {type: string}, description: {type: string}}}}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /admin/users:
-    get: {"summary":"Danh sách admin/users","security":[{"bearerAuth":[]}],"parameters":[],"responses":{"200":{"description":"Danh sách admin/users","content":{"application/json":{"schema":{"type":"array","items":{"type":"object"}}}}}}}
+    get:
+      summary: Danh sách admin/users
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: Danh sách admin/users
+          content:
+            application/json:
+              schema: {type: array, items: {type: object, properties: {id: {type: string}, email: {type: string}, role: {type: string}, status: {type: string}, createdAt: {type: string}}, required: [id, email, role, status, createdAt]}}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /admin/audit-logs:
-    get: {"summary":"Danh sách admin/audit-logs","security":[{"bearerAuth":[]}],"parameters":[],"responses":{"200":{"description":"Danh sách admin/audit-logs","content":{"application/json":{"schema":{"type":"array","items":{"type":"object"}}}}}}}
+    get:
+      summary: Danh sách admin/audit-logs
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: Danh sách admin/audit-logs
+          content:
+            application/json:
+              schema: {type: array, items: {type: object, properties: {id: {type: string}, actorId: {type: string}, action: {type: string}, targetType: {type: string}, targetId: {type: string}, reason: {type: string}, occurredAt: {type: string}}, required: [id, actorId, action, targetType, targetId, reason, occurredAt]}}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /admin/users/{id}:
-    patch: {"summary":"Khóa hoặc mở khóa","security":[{"bearerAuth":[]}],"parameters":[{"in":"path","name":"id","required":true,"schema":{"type":"string"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["locked","reason"],"properties":{"locked":{"type":"boolean"},"reason":{"type":"string"}}}}}},"responses":{"200":{"description":"Khóa hoặc mở khóa","content":{"application/json":{"schema":{"type":"object"}}}}}}
+    patch:
+      summary: Khóa hoặc mở khóa
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [locked, reason]
+              properties: {locked: {type: boolean}, reason: {type: string}}
+      responses:
+        '200':
+          description: Khóa hoặc mở khóa
+          content:
+            application/json:
+              schema: {type: object, properties: {id: {type: string}, status: {type: string}}}
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /admin/reports/{id}:
-    patch: {"summary":"Xử lý báo cáo","security":[{"bearerAuth":[]}],"parameters":[{"in":"path","name":"id","required":true,"schema":{"type":"string"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["status","reason"],"properties":{"status":{"type":"string","enum":["processing","resolved"]},"reason":{"type":"string"}}}}}},"responses":{"200":{"description":"Xử lý báo cáo","content":{"application/json":{"schema":{"type":"object"}}}}}}
+    patch:
+      summary: Xử lý báo cáo
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status, reason]
+              properties: {status: {type: string, enum: [processing, resolved]}, reason: {type: string}}
+      responses:
+        '200':
+          description: Xử lý báo cáo
+          content:
+            application/json:
+              schema: {type: object, properties: {id: {type: string}, targetType: {type: string, enum: [listing, review]}, targetId: {type: string}, targetTitle: {type: string}, reason: {type: string}, status: {type: string, enum: [new, processing, resolved]}, createdAt: {type: string}, updatedAt: {type: string}, description: {type: string}}}
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /admin/reviews/{id}:
-    patch: {"summary":"Ẩn vi phạm","security":[{"bearerAuth":[]}],"parameters":[{"in":"path","name":"id","required":true,"schema":{"type":"string"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["hidden","reason"],"properties":{"hidden":{"type":"boolean","enum":[true]},"reason":{"type":"string"}}}}}},"responses":{"200":{"description":"Ẩn vi phạm","content":{"application/json":{"schema":{"type":"object"}}}}}}
+    patch:
+      summary: Ẩn vi phạm
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hidden, reason]
+              properties: {hidden: {type: boolean, enum: [true]}, reason: {type: string}}
+      responses:
+        '200':
+          description: Ẩn vi phạm
+          content:
+            application/json:
+              schema: {type: object, properties: {id: {type: string}, hidden: {type: boolean}}}
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /admin/listings/{id}:
-    patch: {"summary":"Ẩn vi phạm","security":[{"bearerAuth":[]}],"parameters":[{"in":"path","name":"id","required":true,"schema":{"type":"string"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["hidden","reason"],"properties":{"hidden":{"type":"boolean","enum":[true]},"reason":{"type":"string"}}}}}},"responses":{"200":{"description":"Ẩn vi phạm","content":{"application/json":{"schema":{"type":"object"}}}}}}
+    patch:
+      summary: Ẩn vi phạm
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hidden, reason]
+              properties: {hidden: {type: boolean, enum: [true]}, reason: {type: string}}
+      responses:
+        '200':
+          description: Ẩn vi phạm
+          content:
+            application/json:
+              schema: {type: object, properties: {id: {type: string}, hidden: {type: boolean}}}
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /me/password:
-    patch: {"summary":"Đổi mật khẩu và thu hồi phiên","security":[{"bearerAuth":[]}],"parameters":[],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["currentPassword","newPassword"],"properties":{"currentPassword":{"type":"string"},"newPassword":{"type":"string"}}}}}},"responses":{"200":{"description":"Đổi mật khẩu và thu hồi phiên","content":{"application/json":{"schema":{"type":"object"}}}}}}
+    patch:
+      summary: Đổi mật khẩu và thu hồi phiên
+      security:
+        - bearerAuth: []
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword]
+              properties: {currentPassword: {type: string}, newPassword: {type: string}}
+      responses:
+        '200':
+          description: Đổi mật khẩu và thu hồi phiên
+          content:
+            application/json:
+              schema: {type: object, properties: {id: {type: string}, changed: {type: boolean}}}
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /listings/{id}/reopen:
-    post: {"summary":"Mở lại tin chủ trọ tự ẩn","security":[{"bearerAuth":[]}],"parameters":[{"in":"path","name":"id","required":true,"schema":{"type":"string"}}],"responses":{"201":{"description":"Mở lại tin chủ trọ tự ẩn","content":{"application/json":{"schema":{"type":"object"}}}}}}
+    post:
+      summary: Mở lại tin chủ trọ tự ẩn
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '201':
+          description: Mở lại tin chủ trọ tự ẩn
+          content:
+            application/json:
+              schema: {type: object, properties: {id: {type: string}, hidden: {type: boolean}}}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /media/upload:
     post:
-      security: [{ bearerAuth: [] }]
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         content:
           multipart/form-data:
-            schema: { type: object, required: [file], properties: { file: { type: string, format: binary } } }
+            schema:
+              type: object
+              required: [file]
+              properties: {file: {type: string, format: binary}}
       responses:
         '201':
           description: Ảnh WebP từ JPEG, PNG hoặc WebP tối đa 5 MiB
           content:
             application/json:
-              schema: { type: object, properties: { objectKey: { type: string }, url: { type: string } } }
-        '413': { description: Ảnh quá lớn }
+              schema: {type: object, properties: {objectKey: {type: string}, url: {type: string}}}
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          description: Ảnh quá lớn
   /media/{key}:
     get:
-      parameters: [{ in: path, name: key, required: true, schema: { type: string } }]
+      parameters:
+        - in: path
+          name: key
+          required: true
+          schema:
+            type: string
       responses:
         '200':
           description: Ảnh đã tải lên
           content:
             image/webp:
-              schema: { type: string, format: binary }
+              schema: {type: string, format: binary}
   /areas:
-    get: {"summary":"Khu vực","security":[],"parameters":[],"responses":{"200":{"description":"Khu vực","content":{"application/json":{"schema":{"type":"array","items":{"type":"object"}}}}}}}
+    get:
+      summary: Khu vực
+      security: []
+      parameters: []
+      responses:
+        '200':
+          description: Khu vực
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Catalog'}}
   /amenities:
-    get: {"summary":"Tiện ích","security":[],"parameters":[],"responses":{"200":{"description":"Tiện ích","content":{"application/json":{"schema":{"type":"array","items":{"type":"object"}}}}}}}
+    get:
+      summary: Tiện ích
+      security: []
+      parameters: []
+      responses:
+        '200':
+          description: Tiện ích
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Catalog'}}
   /contacts/mine:
-    get: {"summary":"Lịch sử xem liên hệ","security":[{"bearerAuth":[]}],"parameters":[],"responses":{"200":{"description":"Lịch sử xem liên hệ","content":{"application/json":{"schema":{"type":"array","items":{"type":"object"}}}}}}}
+    get:
+      summary: Lịch sử xem liên hệ
+      security:
+        - bearerAuth: []
+      parameters: []
+      responses:
+        '200':
+          description: Lịch sử xem liên hệ
+          content:
+            application/json:
+              schema: {type: array, items: {type: object, properties: {listingId: {type: string}, viewedAt: {type: string, format: date-time}}}}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /favorites:
-    get: {"summary":"Tin đã lưu","security":[{"bearerAuth":[]}],"parameters":[],"responses":{"200":{"description":"Tin đã lưu","content":{"application/json":{"schema":{"type":"array","items":{"type":"object"}}}}}}}
+    get:
+      summary: Tin đã lưu
+      security:
+        - bearerAuth: []
+      parameters: []
+      responses:
+        '200':
+          description: Tin đã lưu
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Listing'}}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /favorites/{listingId}:
-    post: {"summary":"Lưu tin","security":[{"bearerAuth":[]}],"parameters":[{"in":"path","name":"listingId","required":true,"schema":{"type":"string"}}],"responses":{"201":{"description":"Lưu tin","content":{"application/json":{"schema":{"type":"object"}}}}}}
-    delete: {"summary":"Bỏ lưu","security":[{"bearerAuth":[]}],"parameters":[{"in":"path","name":"listingId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Bỏ lưu","content":{"application/json":{"schema":{"type":"object"}}}}}}
+    post:
+      summary: Lưu tin
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: listingId
+          required: true
+          schema:
+            type: string
+      responses:
+        '201':
+          description: Lưu tin
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FavoriteResult'}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    delete:
+      summary: Bỏ lưu
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: listingId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Bỏ lưu
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FavoriteResult'}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /chat/messages:
-    post: {"summary":"Tìm phòng hoặc xác nhận thao tác đang chờ","security":[{"bearerAuth":[]}],"parameters":[],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["message"],"properties":{"message":{"type":"string","maxLength":1000},"conversationId":{"type":"string","format":"uuid"}}}}}},"responses":{"201":{"description":"Tìm phòng hoặc xác nhận thao tác đang chờ","content":{"application/json":{"schema":{"type":"object","properties":{"conversationId":{"type":"string"},"reply":{"type":"string"},"rooms":{"type":"array","items":{"$ref":"#/components/schemas/Listing"}},"searchFilters":{"type":"object"},"actionIntent":{"type":"object"}}}}}}}}
+    post:
+      summary: Tìm phòng hoặc xác nhận thao tác đang chờ
+      security:
+        - bearerAuth: []
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties: {message: {type: string, maxLength: 1000}, conversationId: {type: string, format: uuid}}
+      responses:
+        '201':
+          description: Tìm phòng hoặc xác nhận thao tác đang chờ
+          content:
+            application/json:
+              schema: {type: object, properties: {conversationId: {type: string}, reply: {type: string}, rooms: {type: array, items: {$ref: '#/components/schemas/Listing'}}, searchFilters: {type: object}, actionIntent: {type: object}}}
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          description: CHAT_RATE_LIMIT (15 lượt/phút/tài khoản)
+      description: >-
+        Sinh viên đăng nhập. Gửi lưu #ID hoặc báo cáo #ID: lý do, sau đó gửi xác nhận trong cùng hội thoại
+        trong 5 phút.
   /chat/conversations:
-    get: {"summary":"Hội thoại cá nhân","security":[{"bearerAuth":[]}],"parameters":[],"responses":{"200":{"description":"Hội thoại cá nhân","content":{"application/json":{"schema":{"type":"array","items":{"type":"object"}}}}}}}
+    get:
+      summary: Hội thoại cá nhân
+      security:
+        - bearerAuth: []
+      parameters: []
+      responses:
+        '200':
+          description: Hội thoại cá nhân
+          content:
+            application/json:
+              schema: {type: array, items: {type: object, properties: {id: {type: string}, updatedAt: {type: string, format: date-time}}}}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /chat/conversations/{id}/messages:
-    get: {"summary":"Lịch sử hội thoại","security":[{"bearerAuth":[]}],"parameters":[{"in":"path","name":"id","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Lịch sử hội thoại","content":{"application/json":{"schema":{"type":"array","items":{"type":"object"}}}}}}}
+    get:
+      summary: Lịch sử hội thoại
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Lịch sử hội thoại
+          content:
+            application/json:
+              schema: {type: array, items: {type: object, properties: {id: {type: string}, role: {type: string}, message: {type: string}, createdAt: {type: string, format: date-time}}}}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 components:
   securitySchemes:
     bearerAuth:
@@ -765,7 +1591,8 @@ components:
         WWW-Authenticate:
           schema:
             type: string
-            enum: [Bearer]
+            enum:
+              - Bearer
       content:
         application/json:
           schema:
@@ -786,92 +1613,239 @@ components:
     ListingInput:
       type: object
       additionalProperties: false
-      required: [areaId, title, description, monthlyRentVnd, sizeM2, address, contact]
+      required:
+        - areaId
+        - title
+        - description
+        - monthlyRentVnd
+        - sizeM2
+        - address
+        - contact
       properties:
-        areaId: { type: integer, minimum: 1 }
-        title: { type: string, minLength: 1 }
-        description: { type: string, minLength: 1 }
-        monthlyRentVnd: { type: integer, minimum: 1 }
-        sizeM2: { type: number, minimum: 0, exclusiveMinimum: true }
-        address: { type: string, minLength: 1 }
-        latitude: { type: number, minimum: -90, maximum: 90, nullable: true }
-        longitude: { type: number, minimum: -180, maximum: 180, nullable: true }
-        contact: { type: string, minLength: 1, writeOnly: true }
-        imageKeys: { type: array, items: { type: string }, default: [] }
-        amenityIds: { type: array, items: { type: integer }, default: [] }
+        areaId:
+          type: integer
+          minimum: 1
+        title:
+          type: string
+          minLength: 1
+        description:
+          type: string
+          minLength: 1
+        monthlyRentVnd:
+          type: integer
+          minimum: 1
+        sizeM2:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+        address:
+          type: string
+          minLength: 1
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+          nullable: true
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+          nullable: true
+        contact:
+          type: string
+          minLength: 1
+          writeOnly: true
+        imageKeys:
+          type: array
+          items:
+            type: string
+          default: []
+        amenityIds:
+          type: array
+          items:
+            type: integer
+          default: []
+        roomType:
+          type: string
+          enum:
+            - room
+            - studio
+            - apartment
+            - shared
+          nullable: false
     ListingPatch:
       type: object
       additionalProperties: false
       minProperties: 1
       description: Gửi các trường cần thay đổi; backend bỏ qua các trường thiếu.
       properties:
-        areaId: { type: integer, minimum: 1 }
-        title: { type: string, minLength: 1 }
-        description: { type: string, minLength: 1 }
-        monthlyRentVnd: { type: integer, minimum: 1 }
-        sizeM2: { type: number, minimum: 0, exclusiveMinimum: true }
-        address: { type: string, minLength: 1 }
-        latitude: { type: number, minimum: -90, maximum: 90, nullable: true }
-        longitude: { type: number, minimum: -180, maximum: 180, nullable: true }
-        contact: { type: string, minLength: 1, writeOnly: true }
-        imageKeys: { type: array, items: { type: string } }
-        amenityIds: { type: array, items: { type: integer } }
+        areaId:
+          type: integer
+          minimum: 1
+        title:
+          type: string
+          minLength: 1
+        description:
+          type: string
+          minLength: 1
+        monthlyRentVnd:
+          type: integer
+          minimum: 1
+        sizeM2:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+        address:
+          type: string
+          minLength: 1
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+          nullable: true
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+          nullable: true
+        contact:
+          type: string
+          minLength: 1
+          writeOnly: true
+        imageKeys:
+          type: array
+          items:
+            type: string
+        amenityIds:
+          type: array
+          items:
+            type: integer
+        roomType:
+          type: string
+          enum:
+            - room
+            - studio
+            - apartment
+            - shared
+          nullable: false
     Listing:
       allOf:
         - $ref: '#/components/schemas/ListingFields'
         - type: object
           properties:
-            status: { type: string, enum: [approved] }
+            status:
+              type: string
+              enum: [approved]
     ListingFields:
       type: object
       description: contact không được trả trong API công khai.
       properties:
-        id: { type: string }
-        version: { type: integer }
-        hidden: { type: boolean }
-        available: { type: boolean }
-        title: { type: string }
-        description: { type: string }
-        monthlyRentVnd: { type: string }
-        sizeM2: { type: string }
-        address: { type: string }
-        latitude: { type: string, nullable: true }
-        longitude: { type: string, nullable: true }
-        images: { type: array, items: { type: string } }
+        id:
+          type: string
+        version:
+          type: integer
+        hidden:
+          type: boolean
+        available:
+          type: boolean
+        title:
+          type: string
+        description:
+          type: string
+        monthlyRentVnd:
+          type: string
+        sizeM2:
+          type: string
+        address:
+          type: string
+        latitude:
+          type: string
+          nullable: true
+        longitude:
+          type: string
+          nullable: true
+        images:
+          type: array
+          items:
+            type: string
+        roomType:
+          type: string
+          enum:
+            - room
+            - studio
+            - apartment
+            - shared
+          nullable: true
+        area:
+          $ref: '#/components/schemas/Catalog'
+        amenities:
+          type: array
+          items:
+            $ref: '#/components/schemas/Catalog'
     ListingResult:
       type: object
-      required: [id, version, status]
+      required:
+        - id
+        - version
+        - status
       properties:
-        id: { type: string }
-        version: { type: integer }
-        status: { type: string, enum: [pending_review] }
+        id:
+          type: string
+        version:
+          type: integer
+        status:
+          type: string
+          enum:
+            - pending_review
     FavoriteResult:
       type: object
       additionalProperties: false
-      required: [listingId, saved]
+      required:
+        - listingId
+        - saved
       properties:
-        listingId: { type: string }
-        saved: { type: boolean }
+        listingId:
+          type: string
+        saved:
+          type: boolean
     ListingContact:
       type: object
       additionalProperties: false
-      required: [contact]
+      required:
+        - contact
       properties:
-        contact: { type: string, description: Contact information decrypted by the backend for the authenticated student. }
+        contact:
+          type: string
+          description: Contact information decrypted by the backend for the authenticated student.
     ContactRequest:
       type: object
       additionalProperties: false
-      required: [requestId, listingId, message, status, createdAt]
+      required:
+        - requestId
+        - listingId
+        - message
+        - status
+        - createdAt
       properties:
-        requestId: { type: string }
-        listingId: { type: string }
-        message: { type: string }
-        status: { type: string, enum: [pending] }
-        createdAt: { type: string, format: date-time }
+        requestId:
+          type: string
+        listingId:
+          type: string
+        message:
+          type: string
+        status:
+          type: string
+          enum:
+            - pending
+        createdAt:
+          type: string
+          format: date-time
     Credentials:
       type: object
       additionalProperties: false
-      required: [email, password]
+      required:
+        - email
+        - password
       properties:
         email:
           type: string
@@ -886,7 +1860,10 @@ components:
     Registration:
       type: object
       additionalProperties: false
-      required: [email, password, role]
+      required:
+        - email
+        - password
+        - role
       properties:
         email:
           type: string
@@ -900,28 +1877,42 @@ components:
           maxLength: 128
         role:
           type: string
-          enum: [student, landlord]
+          enum:
+            - student
+            - landlord
     User:
       type: object
       additionalProperties: false
-      required: [id, role]
+      required:
+        - id
+        - role
       properties:
         id:
           type: string
           format: uuid
         role:
           type: string
-          enum: [student, landlord, admin]
+          enum:
+            - student
+            - landlord
+            - admin
+        displayName:
+          type: string
     LoginResult:
       type: object
       additionalProperties: false
-      required: [accessToken, tokenType, expiresIn, user]
+      required:
+        - accessToken
+        - tokenType
+        - expiresIn
+        - user
       properties:
         accessToken:
           type: string
         tokenType:
           type: string
-          enum: [Bearer]
+          enum:
+            - Bearer
         expiresIn:
           type: integer
           minimum: 1
@@ -931,11 +1922,15 @@ components:
           $ref: '#/components/schemas/User'
     ErrorResponse:
       type: object
-      required: [error]
+      required:
+        - error
       properties:
         error:
           type: object
-          required: [code, message, requestId]
+          required:
+            - code
+            - message
+            - requestId
           properties:
             code:
               type: string
@@ -946,11 +1941,13 @@ components:
               format: uuid
             details:
               type: array
-              items:
-                type: object
-                required: [field, issue]
-                properties:
-                  field:
-                    type: string
-                  issue:
-                    type: string
+              items: {type: object, required: [field, issue], properties: {field: {type: string}, issue: {type: string}}}
+    Catalog:
+      type: object
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        name:
+          type: string
