@@ -8,6 +8,7 @@ interface ReviewFormModalProps {
   initialRating?: number
   initialComment?: string
   onClose: () => void
+  onSubmit?: (input: { rating: number; comment: string }) => Promise<void>
 }
 
 export function ReviewFormModal({
@@ -17,18 +18,20 @@ export function ReviewFormModal({
   initialRating = 0,
   initialComment = '',
   onClose,
+  onSubmit,
 }: ReviewFormModalProps) {
   const [rating, setRating] = useState(initialRating)
   const [hoveredRating, setHoveredRating] = useState(0)
   const [comment, setComment] = useState(initialComment)
   const [fieldError, setFieldError] = useState<string | null>(null)
   const [unavailableNotice, setUnavailableNotice] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
 
   if (!open) return null
 
   const activeStar = hoveredRating || rating
 
-  const handleSubmit = (event: React.FormEvent) => {
+  const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
     setUnavailableNotice(false)
 
@@ -37,17 +40,30 @@ export function ReviewFormModal({
       return
     }
     const trimmed = comment.trim()
-    if (trimmed.length < 10) {
-      setFieldError('Nội dung nhận xét cần tối thiểu 10 ký tự.')
+    if (!trimmed) {
+      setFieldError('Vui lòng nhập nhận xét.')
       return
     }
-    if (trimmed.length > 1000) {
-      setFieldError('Nội dung nhận xét tối đa 1000 ký tự.')
+    if (trimmed.length > 2000) {
+      setFieldError('Nội dung nhận xét tối đa 2000 ký tự.')
       return
     }
 
     setFieldError(null)
-    setUnavailableNotice(true)
+    if (!onSubmit) {
+      setUnavailableNotice(true)
+      return
+    }
+    setSubmitting(true)
+    try {
+      await onSubmit({ rating, comment: trimmed })
+      setRating(initialRating)
+      setComment(initialComment)
+    } catch (error) {
+      setFieldError(error instanceof Error ? error.message : 'Chưa thể gửi đánh giá.')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -156,6 +172,7 @@ export function ReviewFormModal({
             </button>
             <button
               type="submit"
+              disabled={submitting}
               className="inline-flex h-10 items-center rounded-[10px] bg-[#2457D6] px-5 text-[13.5px] font-semibold text-white hover:bg-[#1D46B3]"
             >
               {mode === 'edit' ? 'Cập nhật đánh giá' : 'Gửi đánh giá'}

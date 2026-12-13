@@ -783,10 +783,10 @@ function ChatSession({ isOpen, onToggle, onClose }: ChatbotWidgetProps) {
 
       <ViolationReportModal
         open={Boolean(reportListing)}
-        onSubmitReport={async (reason, description) => {
+        onSubmit={async (reason) => {
           if (!reportListing || !accessToken) throw new Error()
           await apiRequest('/reports', { method: 'POST', token: accessToken,
-            body: { targetType: 'listing', targetId: reportListing.id, reason, description } })
+            body: { targetType: 'listing', targetId: reportListing.id, reason } })
           setReportListing(null)
           setActionNotice('Đã gửi báo cáo cho quản trị viên.')
         }}

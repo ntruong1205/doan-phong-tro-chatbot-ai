@@ -34,6 +34,7 @@ export function ReasonActionModal({
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
   const [unavailableShown, setUnavailableShown] = useState(false)
 
   if (!open) return null
@@ -52,8 +53,15 @@ export function ReasonActionModal({
   const handleConfirm = async () => {
     setConfirmOpen(false)
     if (onSubmit) {
-      await onSubmit(reason.trim())
-      setReason('')
+      setSubmitting(true)
+      try {
+        await onSubmit(reason.trim())
+        setReason('')
+      } catch (error) {
+        setError(error instanceof Error ? error.message : 'Chưa thể cập nhật. Vui lòng thử lại.')
+      } finally {
+        setSubmitting(false)
+      }
       return
     }
     setUnavailableShown(true)
@@ -133,6 +141,7 @@ export function ReasonActionModal({
               </button>
               <button
                 type="submit"
+                disabled={submitting}
                 className={`inline-flex h-10 items-center rounded-[10px] px-5 text-[13.5px] font-semibold text-white ${
                   tone === 'danger'
                     ? 'bg-[#B91C1C] hover:bg-[#991B1B]'
