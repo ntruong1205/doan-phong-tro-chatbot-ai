@@ -1,7 +1,7 @@
 # KAN-28 — Bộ dữ liệu giả và kiểm thử cơ sở dữ liệu
 
-**Trạng thái:** Đã chạy SQL gốc KAN-32 và kiểm tra tích hợp migration/API KAN-73/76 trên PostgreSQL riêng (mục 12–13). Đã bổ sung kiểm thử tìm kiếm và lần khởi tạo thứ hai (mục 14); chưa hoàn tất tất cả DBT-01–20. Đề nghị Leader review phạm vi nghiệm thu.
-**Cập nhật đối chiếu:** 13/12/2026, `develop` tại `28d31b4105f01c503558ee826ae9921667eaf117`.
+**Trạng thái:** Có checklist/fixture, 20 test case và bằng chứng chạy trên PostgreSQL riêng. Bổ sung kiểm thử sau khi KAN-80 được tích hợp ở mục 15 và báo cáo riêng `KAN-28-bao-cao-tiep-tuc-sau-KAN80.md`. Một số DBT vẫn một phần/bị chặn; không tuyên bố toàn bộ DBT-01–20 đã đạt.
+**Cập nhật đối chiếu:** 13/12/2026, `origin/develop` tại `1117c3816e69b92aa2230899aa6c756bf288bf09`.
 **Ngày:** 12/12/2026
 **Mục đích:** Chuẩn bị fixture giả, checklist và test case để QA dùng khi Backend bàn giao schema.
 **An toàn dữ liệu:** Tất cả giá trị đều giả; không nạp vào môi trường dùng chung, staging hoặc CSDL thật.
@@ -286,3 +286,41 @@ Chạy [script kiểm thử SQL tích hợp](KAN-28-kiem-thu-search-tich-hop.sql
 - **DBT-12 — bằng chứng một phần:** EXPLAIN trên bộ mẫu nhỏ ghi index scan `listing_versions_price`, `listings_pkey`, `listing_versions_listing_id_version_no_key`, `listing_amenities_amenity_version`. Chưa có khối lượng dữ liệu và ngưỡng hiệu năng để đánh giá hiệu năng hay kết luận mọi chỉ mục phù hợp.
 - **DBT-07/13 — bằng chứng một phần:** script xác nhận DB từ chối giá bằng 0, tọa độ thiếu cặp; kiểm tra trạng thái qua hàm tìm kiếm. Chưa kiểm đủ các biên giá/diện tích, chính sách đã duyệt và toàn bộ đường public API theo đề bài.
 - **Chưa thể hoàn tất:** review/favorite/report trên schema tích hợp chưa có bảng; seed KAN-29 chưa bàn giao, retention và một số quy tắc miền chưa chốt. Các ca còn lại giữ nguyên trạng thái hoặc chỉ có bằng chứng một phần; Leader quyết định nghiệm thu KAN-28 theo tiêu chí Jira.
+
+
+## 15. Retest sau khi KAN-80 được tích hợp — 13/12/2026
+
+### Nền và môi trường
+
+- Jira KAN-28 đang `In Progress`; KAN-29 đang `To Do`; KAN-32 và KAN-33 hiển thị `Done`. Jira KAN-28 có attachment checklist gốc. Không cập nhật Jira trong lượt này.
+- `origin/develop` sau khi merge KAN-80: `1117c3816e69b92aa2230899aa6c756bf288bf09`, tree `3d8ce3dafffe7fc511effa2fe3765209f84ceeb6`. Test dùng source commit `8849d13fd8308456b0eef9e6dc59ea7e7c9b6371`; tree SHA bằng tree của `origin/develop` nên nội dung source/schema được kiểm thử trùng với develop.
+- PostgreSQL `17.12`, Docker image `postgres:17`, container tạm `roomie-kan28-post-kan80-20261213`, chỉ publish loopback `127.0.0.1:63993`. Hai database mới: `kan28_migrate` và `kan28_e2e`. Container đã dừng sau test.
+- Fixture trong SQL được đánh dấu giả và rollback. Sau script, DB `kan28_migrate` có 0 fixture user, 0 favorite, 0 contact request.
+
+### Lệnh và kết quả
+
+| Lệnh/thao tác | Kết quả |
+|---|---|
+| `npm run db:deploy` trên DB mới `kan28_migrate` | Exit 0; áp dụng lần lượt KAN-73 `20261213000000_init_nguoi_dung`, KAN-76 `20261213010000_listing_moderation`, KAN-80 `20261213020000_listing_discovery`. |
+| `npm run db:deploy:test` trên DB mới `kan28_e2e` | Exit 0; áp dụng đủ ba migration trên. |
+| `psql -v ON_ERROR_STOP=1 -f docs/quality/KAN-28-kiem-thu-search-tich-hop.sql` | Exit 0; khối `DO` hoàn tất, truy vấn `EXPLAIN` tạo plan, `ROLLBACK` hoàn tất. DBT-11 đạt ở mức SQL; không chứng minh API/performance. |
+| `psql -v ON_ERROR_STOP=1 -f docs/quality/KAN-28-kiem-thu-favorites-contact-KAN80.sql` | Exit 0; khối assertion hoàn tất và `ROLLBACK`. Kiểm tra các cặp favorite, unique duplicate, FK user/listing, contact request FK, nội dung rỗng và độ dài tối đa. |
+| `npm run test:e2e` | Exit 0; 4 suites, 31 passed, 0 failed, 0 skipped; `pretest:e2e` chạy build và build đạt. Đây là suite Backend trên PostgreSQL test riêng, không phải QA độc lập. |
+
+### Mapping test case KAN-28
+
+| Test/Checklist | Kết luận sau lượt này | Giới hạn còn lại |
+|---|---|---|
+| DBT-01 | Một phần đạt: migrate từ hai DB rỗng, thứ tự ba migration đúng | Chưa đối chiếu toàn bộ ERD/version được duyệt nên không đánh Đạt trọn test case. |
+| DBT-02 | Một phần đạt: clean install trên DB độc lập thứ hai | Chưa so sánh toàn bộ object/schema giữa hai DB. |
+| DBT-05 | Một phần: FK favorite/contact request với user và listing được thử | Chưa thử mọi FK của toàn schema. |
+| DBT-11 | Đạt ở mức SQL | Search kết hợp khu vực, giá, tiện ích, biên giá, trạng thái công khai; không phải kiểm thử API/UI. |
+| DBT-12 | Một phần: EXPLAIN trên fixture nhỏ cho thấy index scan | Chưa có dữ liệu tải hoặc ngưỡng hiệu năng được PO duyệt. |
+| DBT-13 | Một phần: SQL search loại tin không public; e2e trước đó kiểm một số route | Chưa kiểm hết các public/retrieval route độc lập. |
+| DBT-15 | Đạt ở mức ràng buộc favorite: cặp trùng bị chặn, cặp user/listing khác được nhận | Không thay thế QA toàn bộ endpoint/API favorite. |
+| DBT-16 | Một phần: contact request hợp lệ, FK và CHECK nội dung được xác minh | Bảng report vẫn chưa có trên schema tích hợp. |
+| DBT-03, DBT-08/09/10, DBT-17/18 | Bị chặn/chưa kiểm | Seed KAN-29 chưa bàn giao; `reviews`, `reports` và policy retention/audit report chưa có trong schema tích hợp. |
+
+Jira KAN-29 vẫn `To Do`, do đó seed demo và ảnh mẫu chưa kiểm tra. Truy vấn catalog xác nhận `favorites` và `contact_requests` đã có; `reviews` chưa tồn tại. Không chạy seed hoặc tự thêm bảng nghiệp vụ để gỡ blocker.
+
+Chi tiết lệnh, scope và kết quả để người phụ trách đính kèm Jira nằm trong [`KAN-28-bao-cao-tiep-tuc-sau-KAN80.md`](KAN-28-bao-cao-tiep-tuc-sau-KAN80.md). Không thay đổi migration/source Backend và không đánh dấu Jira Done.
