@@ -9,7 +9,7 @@ export class StatsService {
 
   async get(from: Date, to: Date) {
     if (!(from < to)) throw new ApiError(400, 'INVALID_STATS_PERIOD', 'Mốc bắt đầu phải trước mốc kết thúc.');
-    const [listingCounts, [roomPrices], [interactions], reports, [reviewTime], priceDistribution, totalAccounts] = await this.prisma.$transaction([
+    const [listingCounts, [roomPrices], [interactions], reports, [reviewTime], priceDistribution, totalAccounts, chatCount, contactViews] = await this.prisma.$transaction([
       this.prisma.$queryRaw<Array<{ areaId: string; areaName: string; status: string; count: number }>>`
         SELECT a.id::text AS "areaId", a.name AS "areaName",
           CASE WHEN l.is_hidden THEN 'hidden' ELSE v.version_status::text END AS status, count(*)::int AS count
@@ -42,13 +42,15 @@ export class StatsService {
           count(*)::int AS count FROM search_rooms() r JOIN listings l ON l.id=r.listing_id
         WHERE l.created_at >= ${from} AND l.created_at < ${to} GROUP BY 1 ORDER BY 1`,
       this.prisma.user.count({ where: { createdAt: { gte: from, lt: to } } }),
+      this.prisma.chatMessage.count({ where: { role: 'student', createdAt: { gte: from, lt: to } } }),
+      this.prisma.contactLog.count({ where: { viewedAt: { gte: from, lt: to } } }),
     ], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
     const reportCounts = ['new', 'in_progress', 'resolved'].map((status) => ({
       status, count: reports.find((row) => row.status === status)?.count ?? 0,
     }));
     return {
       period: { from, to }, priceDistribution, totalAccounts, listingCounts, roomPrices, interactions, reportCounts, reviewTime,
-      chatUsage: { status: 'unavailable' as const, count: null },
+      contactViews, chatUsage: { status: 'available' as const, count: chatCount },
     };
   }
 }

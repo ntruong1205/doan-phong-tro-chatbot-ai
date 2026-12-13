@@ -740,6 +740,12 @@ paths:
   /favorites/{listingId}:
     post: {"summary":"Lưu tin","security":[{"bearerAuth":[]}],"parameters":[{"in":"path","name":"listingId","required":true,"schema":{"type":"string"}}],"responses":{"201":{"description":"Lưu tin","content":{"application/json":{"schema":{"type":"object"}}}}}}
     delete: {"summary":"Bỏ lưu","security":[{"bearerAuth":[]}],"parameters":[{"in":"path","name":"listingId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Bỏ lưu","content":{"application/json":{"schema":{"type":"object"}}}}}}
+  /chat/messages:
+    post: {"summary":"Tìm phòng hoặc xác nhận thao tác đang chờ","security":[{"bearerAuth":[]}],"parameters":[],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["message"],"properties":{"message":{"type":"string","maxLength":1000},"conversationId":{"type":"string","format":"uuid"}}}}}},"responses":{"201":{"description":"Tìm phòng hoặc xác nhận thao tác đang chờ","content":{"application/json":{"schema":{"type":"object","properties":{"conversationId":{"type":"string"},"reply":{"type":"string"},"rooms":{"type":"array","items":{"$ref":"#/components/schemas/Listing"}},"searchFilters":{"type":"object"},"actionIntent":{"type":"object"}}}}}}}}
+  /chat/conversations:
+    get: {"summary":"Hội thoại cá nhân","security":[{"bearerAuth":[]}],"parameters":[],"responses":{"200":{"description":"Hội thoại cá nhân","content":{"application/json":{"schema":{"type":"array","items":{"type":"object"}}}}}}}
+  /chat/conversations/{id}/messages:
+    get: {"summary":"Lịch sử hội thoại","security":[{"bearerAuth":[]}],"parameters":[{"in":"path","name":"id","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Lịch sử hội thoại","content":{"application/json":{"schema":{"type":"array","items":{"type":"object"}}}}}}}
 components:
   securitySchemes:
     bearerAuth:
