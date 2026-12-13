@@ -585,7 +585,7 @@ paths:
           description: Thành công
           content:
             application/json:
-              schema: {"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"ownerId":{"type":"string"},"title":{"type":"string"},"status":{"type":"string"},"hidden":{"type":"boolean"},"available":{"type":"boolean"},"public":{"type":"boolean"}},"required":["id","ownerId","title","status","hidden","available","public"]}},"page":{"type":"integer"},"pageSize":{"type":"integer"},"total":{"type":"integer"}},"required":["items","page","pageSize","total"]}
+              schema: {"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"ownerId":{"type":"string"},"title":{"type":"string"},"status":{"type":"string"},"hidden":{"type":"boolean"},"available":{"type":"boolean"},"public":{"type":"boolean"},"version":{"type":"integer"},"description":{"type":"string"},"area":{"type":"object","properties":{"id":{"type":"string"},"code":{"type":"string"},"name":{"type":"string"}},"required":["id","code","name"]},"monthlyRentVnd":{"type":"string"},"sizeM2":{"type":"string"},"address":{"type":"string"},"latitude":{"type":"string","nullable":true},"longitude":{"type":"string","nullable":true},"images":{"type":"array","items":{"type":"string"}}},"required":["id","ownerId","title","status","hidden","available","public","version","description","area","monthlyRentVnd","sizeM2","address","latitude","longitude","images"]}},"page":{"type":"integer"},"pageSize":{"type":"integer"},"total":{"type":"integer"}},"required":["items","page","pageSize","total"]}
         "400":
           description: Dữ liệu không hợp lệ
         "401":
@@ -604,7 +604,7 @@ paths:
           description: Thành công
           content:
             application/json:
-              schema: {"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"listingId":{"type":"string"},"listingTitle":{"type":"string"},"rating":{"type":"integer"},"comment":{"type":"string"},"hidden":{"type":"boolean"},"createdAt":{"type":"string"}},"required":["id","listingId","listingTitle","rating","comment","hidden","createdAt"]}},"page":{"type":"integer"},"pageSize":{"type":"integer"},"total":{"type":"integer"}},"required":["items","page","pageSize","total"]}
+              schema: {"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"listingId":{"type":"string"},"listingTitle":{"type":"string"},"rating":{"type":"integer"},"comment":{"type":"string"},"hidden":{"type":"boolean"},"createdAt":{"type":"string"},"authorId":{"type":"string","format":"uuid"}},"required":["id","listingId","listingTitle","rating","comment","hidden","createdAt","authorId"]}},"page":{"type":"integer"},"pageSize":{"type":"integer"},"total":{"type":"integer"}},"required":["items","page","pageSize","total"]}
         "400":
           description: Dữ liệu không hợp lệ
         "401":

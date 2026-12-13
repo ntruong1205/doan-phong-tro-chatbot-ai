@@ -1,3 +1,4 @@
+import { Client } from 'pg';
 import { samplePassword } from './test-app';
 import { kan12Fixture } from './kan12-fixture';
 
@@ -5,6 +6,33 @@ describe('KAN-12 account moderation', () => {
   let ctx: Awaited<ReturnType<typeof kan12Fixture>>;
   beforeAll(async () => { ctx = await kan12Fixture(); });
   afterAll(async () => { await ctx?.close(); });
+
+  it('hydrates public listing details from the same snapshot as the eligibility query', async () => {
+    const { api, publish, pool } = ctx;
+    const id = await publish();
+    const query = Client.prototype.query;
+    let flipped = false;
+    const instrumented = function (this: Client, ...args: unknown[]) {
+      const result: unknown = Reflect.apply(query, this, args);
+      const arg = args[0] as string | { text?: string };
+      const sql = typeof arg === 'string' ? arg : arg?.text;
+      if (flipped || !sql?.includes('SELECT version_id FROM search_rooms() WHERE listing_id=')) return result;
+      flipped = true;
+      return Promise.resolve(result).then(async (rows) => {
+        await pool.query('UPDATE listings SET is_hidden=true WHERE id=$1', [id]);
+        return rows;
+      });
+    } as typeof query;
+    const spy = jest.spyOn(Client.prototype, 'query').mockImplementation(instrumented);
+    try {
+      const response = await api.get('/api/v1/listings/' + id).expect(200);
+      expect(flipped).toBe(true);
+      expect(response.body).toMatchObject({ id, hidden: false, available: true });
+    } finally {
+      spy.mockRestore();
+    }
+    await api.get('/api/v1/listings/' + id).expect(404);
+  });
 
   it('suspends public listings and retires old sessions across unlock', async () => {
     const { api, auth, publish, users, pool, areaId } = ctx;

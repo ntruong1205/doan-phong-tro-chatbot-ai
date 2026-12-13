@@ -232,7 +232,7 @@ export function AdminReportsPage() {
           aria-modal="true"
           aria-label="Chi tiết báo cáo vi phạm"
         >
-          <div className="w-full max-w-[520px] rounded-[20px] bg-white p-6 shadow-[0_24px_60px_rgba(15,23,42,0.22)]">
+          <div className="max-h-[90vh] w-full max-w-[520px] overflow-y-auto rounded-[20px] bg-white p-6 [overflow-wrap:anywhere] shadow-[0_24px_60px_rgba(15,23,42,0.22)]">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <h2 className="text-[18px] font-bold text-[#0F172A]">Chi tiết báo cáo</h2>

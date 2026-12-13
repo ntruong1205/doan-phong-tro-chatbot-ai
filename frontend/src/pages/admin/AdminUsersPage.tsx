@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Eye, Lock, Search, X } from 'lucide-react'
-import { useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import {
   ADMIN_INPUT_CLASS,
   ADMIN_SELECT_CLASS,
@@ -42,6 +42,7 @@ function getInitials(name: string | undefined, email: string): string {
 
 export function AdminUsersPage() {
   const location = useLocation()
+  const targetId = new URLSearchParams(location.search).get('targetId')
   const basePath = resolvePortalBasePath(location.pathname, 'admin')
   const isPreview = import.meta.env.DEV && basePath.startsWith('/dev/ui-preview')
   const previewContext = useAdminPreview()
@@ -64,6 +65,7 @@ export function AdminUsersPage() {
   const filtered = useMemo(() => {
     const q = keyword.trim().toLowerCase()
     return users.filter((u) => {
+      if (targetId && u.id !== targetId) return false
       if (
         q &&
         !u.email.toLowerCase().includes(q) &&
@@ -76,7 +78,7 @@ export function AdminUsersPage() {
       if (statusFilter !== 'all' && u.status !== statusFilter) return false
       return true
     })
-  }, [users, keyword, roleFilter, statusFilter])
+  }, [users, keyword, roleFilter, statusFilter, targetId])
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const safePage = Math.min(page, totalPages)
@@ -112,6 +114,7 @@ export function AdminUsersPage() {
       />
 
       <AdminPreviewBanner show={Boolean(activePreview)} notice={previewNotice} />
+      {targetId && <Link className="text-sm font-semibold text-[#2457D6]" to={`${basePath}/users`}>Xem tất cả tài khoản</Link>}
       {!activePreview && previewNotice && <p role="status" className="text-sm text-[#0F766E]">{previewNotice}</p>}
       {effectiveState === 'loading' && <PortalStatusBlock state="loading" title="Đang tải dữ liệu" description="Vui lòng chờ." />}
       {effectiveState === 'error' && <PortalStatusBlock state="error" title="Chưa tải được dữ liệu" description="Thử kết nối lại." onRetry={live.reload} />}

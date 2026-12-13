@@ -23,6 +23,11 @@ describe('KAN-12 reviews', () => {
     const low = await api.post(path).set(auth('otherStudent')).send({ rating: 1, comment: 'Mẫu thấp' }).expect(201);
     const before = await api.get(path).expect(200);
     expect(before.body).toMatchObject({ averageRating: 3, sampleSize: 2 });
+    expect(before.body.items.find((row: { id: string }) => row.id === low.body.id)).not.toHaveProperty('authorId');
+    const admin = await api.get('/api/v1/admin/reviews').set(auth('admin')).expect(200);
+    expect(admin.body.items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: low.body.id, authorId: ctx.users.otherStudent.id }),
+    ]));
     await api.post('/api/v1/admin/reviews/' + low.body.id + '/hide').set(auth('admin')).send({ reason: 'Vi phạm mẫu' }).expect(201);
     const after = await api.get(path).expect(200);
     expect(after.body).toMatchObject({ averageRating: 5, sampleSize: 1 });

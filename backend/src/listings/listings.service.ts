@@ -230,16 +230,17 @@ export class ListingsService {
     return rows.map((row) => ({ requestId: row.id.toString(), listingId: row.listingId.toString(), message: row.message, status: 'pending', createdAt: row.createdAt.toISOString() }));
   }
 
-  async publicDetail(id: string) {
-    const [visible] = await this.prisma.$queryRaw<Array<{ version_id: bigint }>>`
-      SELECT version_id FROM search_rooms() WHERE listing_id=${BigInt(id)}`;
-    if (!visible) throw new ApiError(404, 'LISTING_NOT_FOUND', 'Không tìm thấy tin đăng.');
-    const version = await this.prisma.listingVersion.findUnique({
-      where: { id: visible.version_id },
-      include: { listing: true, area: true, images: { orderBy: { position: 'asc' } }, amenities: { include: { amenity: true } } },
-    });
-    if (!version) throw new ApiError(404, 'LISTING_NOT_FOUND', 'Không tìm thấy tin đăng.');
-    return this.serialize(version.listing, version, false);
+  publicDetail(id: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const [visible] = await tx.$queryRaw<Array<{ version_id: bigint }>>`
+        SELECT version_id FROM search_rooms() WHERE listing_id=${BigInt(id)}`;
+      if (!visible) throw new ApiError(404, 'LISTING_NOT_FOUND', 'Không tìm thấy tin đăng.');
+      const version = await tx.listingVersion.findUniqueOrThrow({
+        where: { id: visible.version_id },
+        include: { listing: true, area: true, images: { orderBy: { position: 'asc' } }, amenities: { include: { amenity: true } } },
+      });
+      return this.serialize(version.listing, version, false);
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
   }
 
   async mine(ownerId: string, id: string) {

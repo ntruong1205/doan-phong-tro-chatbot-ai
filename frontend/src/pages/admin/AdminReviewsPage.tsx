@@ -228,7 +228,7 @@ export function AdminReviewsPage() {
           aria-modal="true"
           aria-label="Chi tiết đánh giá"
         >
-          <div className="w-full max-w-[480px] rounded-[20px] bg-white p-6 shadow-[0_24px_60px_rgba(15,23,42,0.22)]">
+          <div className="max-h-[90vh] w-full max-w-[480px] overflow-y-auto rounded-[20px] bg-white p-6 [overflow-wrap:anywhere] shadow-[0_24px_60px_rgba(15,23,42,0.22)]">
             <div className="flex items-center justify-between">
               <h2 className="text-[18px] font-bold text-[#0F172A]">Chi tiết đánh giá</h2>
               <button
@@ -248,6 +248,9 @@ export function AdminReviewsPage() {
             <p className="mt-3 rounded-[12px] bg-[#F8FAFC] p-4 text-[14px] leading-relaxed text-[#334155]">
               {detailReview.comment}
             </p>
+            {detailReview.authorId && <Link className="mt-3 block text-sm font-semibold text-[#2457D6]" to={`${basePath}/users?targetId=${encodeURIComponent(detailReview.authorId)}`}>
+              Mở tài khoản #{detailReview.authorId}
+            </Link>}
             {detailReview.hiddenReason ? (
               <p className="mt-3 rounded-[10px] bg-[#FEE2E2]/75 p-3 text-[13px] text-[#B91C1C]">
                 Đã ẩn: {detailReview.hiddenReason}

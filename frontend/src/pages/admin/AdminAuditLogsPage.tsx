@@ -213,7 +213,7 @@ export function AdminAuditLogsPage() {
           aria-modal="true"
           aria-label="Chi tiết nhật ký quản trị"
         >
-          <div className="w-full max-w-[460px] rounded-[20px] bg-white p-6 shadow-[0_24px_60px_rgba(15,23,42,0.22)]">
+          <div className="max-h-[90vh] w-full max-w-[460px] overflow-y-auto rounded-[20px] bg-white p-6 [overflow-wrap:anywhere] shadow-[0_24px_60px_rgba(15,23,42,0.22)]">
             <div className="flex items-center justify-between">
               <h2 className="text-[18px] font-bold text-[#0F172A]">Chi tiết nhật ký</h2>
               <button

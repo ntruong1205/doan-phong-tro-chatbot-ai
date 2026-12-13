@@ -131,7 +131,7 @@ export class ViolationsService {
     ], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
     return { page: query.page, pageSize: query.pageSize, total, items: rows.map((row) => ({
       id: row.id.toString(), listingId: row.listingId.toString(), listingTitle: row.listing.versions[0]?.title ?? '',
-      rating: row.rating, comment: row.comment, hidden: row.hiddenAt !== null, createdAt: row.createdAt,
+      authorId: row.studentId, rating: row.rating, comment: row.comment, hidden: row.hiddenAt !== null, createdAt: row.createdAt,
     })) };
   }
 

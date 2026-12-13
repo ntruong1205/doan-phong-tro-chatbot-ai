@@ -98,6 +98,7 @@ export interface AdminReviewRecord {
   id: string
   listingId: string
   listingTitle: string
+  authorId?: string
   authorName?: string
   rating: number
   comment: string

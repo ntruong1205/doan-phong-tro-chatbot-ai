@@ -286,24 +286,14 @@ export function AdminListingsPage() {
                       </td>
                       <td className="px-3.5 py-3.5 text-right">
                         <div className="inline-flex items-center gap-2">
-                          {activePreview ? (
-                            <button
-                              type="button"
-                              onClick={() => setDetailTarget(listing)}
-                              className="inline-flex h-8 items-center gap-1 rounded-[8px] border border-[#E2E8F0] bg-white px-2.5 text-[12.5px] font-semibold text-[#0F172A] hover:bg-[#F8FAFC]"
-                            >
-                              <Eye className="h-3.5 w-3.5" />
-                              <span>Xem</span>
-                            </button>
-                          ) : (
-                            <Link
-                              to={`/listings/${listing.id}`}
-                              className="inline-flex h-8 items-center gap-1 rounded-[8px] border border-[#E2E8F0] bg-white px-2.5 text-[12.5px] font-semibold text-[#0F172A] hover:bg-[#F8FAFC]"
-                            >
-                              <Eye className="h-3.5 w-3.5" />
-                              <span>Xem</span>
-                            </Link>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => setDetailTarget(listing)}
+                            className="inline-flex h-8 items-center gap-1 rounded-[8px] border border-[#E2E8F0] bg-white px-2.5 text-[12.5px] font-semibold text-[#0F172A] hover:bg-[#F8FAFC]"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            <span>Xem</span>
+                          </button>
                           {!listing.hidden ? (
                             <button
                               type="button"
@@ -356,7 +346,7 @@ export function AdminListingsPage() {
           aria-modal="true"
           aria-label="Chi tiết tin đăng"
         >
-          <div className="w-full max-w-[520px] rounded-[20px] bg-white p-6 shadow-[0_24px_60px_rgba(15,23,42,0.22)]">
+          <div className="max-h-[90vh] w-full max-w-[520px] overflow-y-auto rounded-[20px] bg-white p-6 [overflow-wrap:anywhere] shadow-[0_24px_60px_rgba(15,23,42,0.22)]">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[11.5px] font-bold ${STATUS_BADGE[detailTarget.status].className}`}>
@@ -387,6 +377,12 @@ export function AdminListingsPage() {
                 <span>{detailTarget.address}</span>
               </p>
               <p className="rounded-[12px] bg-[#F8FAFC] p-3.5 text-[#334155]">{detailTarget.description}</p>
+              {detailTarget.ownerId && <Link className="block font-semibold text-[#2457D6]" to={`${basePath}/users?targetId=${encodeURIComponent(detailTarget.ownerId)}`}>
+                Mở tài khoản #{detailTarget.ownerId}
+              </Link>}
+              {isPublic(detailTarget) && <Link className="block font-semibold text-[#2457D6]" to={`/listings/${detailTarget.id}`}>
+                Xem trang công khai
+              </Link>}
             </div>
           </div>
         </div>
