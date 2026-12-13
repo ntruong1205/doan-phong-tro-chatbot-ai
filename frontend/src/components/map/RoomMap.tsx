@@ -451,7 +451,7 @@ export function RoomMap({
       className={
         isFullscreen
           ? 'fixed inset-0 z-50 overflow-hidden bg-[#E2E8F0]'
-          : `relative w-full overflow-hidden rounded-[18px] bg-[#E2E8F0] ${heightClass}`
+          : `relative isolate w-full overflow-hidden rounded-[18px] bg-[#E2E8F0] ${heightClass}`
       }
     >
       <MapContainer
