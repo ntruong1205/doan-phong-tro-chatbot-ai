@@ -87,7 +87,7 @@ jobs:
             done <<< "$CHANGED_FILES"
           fi
 
-          ADDED_DIFF=$(git diff -U0 --diff-filter=ACMR "${BASE_SHA}...${HEAD_SHA}" -- ':!.github/workflows/pr-check.yml' || true)
+          ADDED_DIFF=$(git diff -U0 --diff-filter=ACMR "${BASE_SHA}...${HEAD_SHA}" || true)
           if printf '%s\n' "$ADDED_DIFF" | grep -E '^\+' | grep -qE '(AIza[0-9A-Za-z_-]{35}|ghp_[0-9A-Za-z]{36}|gho_[0-9A-Za-z]{36}|github_pat_[0-9A-Za-z_]{20,}|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN (RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----)'; then
             echo "::error::Phat hien dau hieu lo API key hoac private key trong diff PR!"
             exit 1
