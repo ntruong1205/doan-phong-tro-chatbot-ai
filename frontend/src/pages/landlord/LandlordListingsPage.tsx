@@ -115,7 +115,7 @@ export function LandlordListingsPage() {
             className="inline-flex h-10 items-center gap-1.5 rounded-[10px] bg-[#2457D6] px-4 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#1D46B3]"
           >
             <Plus className="h-4 w-4" />
-            <span>Đăng tin mới</span>
+            <span>Đăng tin / Mở nháp</span>
           </Link>
         }
       />
@@ -148,7 +148,7 @@ export function LandlordListingsPage() {
             className="h-10 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-[13.5px] font-medium text-[#0F172A] focus:border-[#2457D6] focus:bg-white focus:outline-none"
           >
             <option value="all">Kiểm duyệt: Tất cả</option>
-            <option value={ListingStatus.Draft}>Bản nháp</option>
+
             <option value={ListingStatus.PendingReview}>Chờ duyệt</option>
             <option value={ListingStatus.Approved}>Đã duyệt</option>
             <option value={ListingStatus.Rejected}>Bị từ chối</option>

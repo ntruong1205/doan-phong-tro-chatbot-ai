@@ -348,6 +348,7 @@ export class ListingsService {
       if (!version) return [];
       return [{
         ...this.serialize(listing, version, false),
+        decidedAt: version.logs[0]?.decidedAt,
         rejectionReason: version.status === ListingStatus.rejected ? version.logs[0]?.reason : undefined,
       }];
     });

@@ -98,7 +98,7 @@ export function LandlordModerationPage() {
                       </span>
                       <span className="text-[12.5px] text-[#64748B]">Phiên bản v{item.version}</span>
                       {item.decidedAt ? (
-                        <span className="text-[12.5px] text-[#64748B]">• {item.decidedAt}</span>
+                        <span className="text-[12.5px] text-[#64748B]">• {new Date(item.decidedAt).toLocaleString('vi-VN')}</span>
                       ) : null}
                     </div>
                     <h2 className="mt-2 text-[16.5px] font-bold text-[#0F172A]">{item.title}</h2>
