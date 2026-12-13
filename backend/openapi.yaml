@@ -1572,6 +1572,74 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /listings/drafts:
+    get:
+      security:
+        - bearerAuth: []
+      summary: Danh sách nháp cá nhân
+      parameters: []
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema: {type: array, items: {type: object, properties: {id: {type: string}, input: {$ref: '#/components/schemas/ListingPatch'}, updatedAt: {type: string, format: date-time}}}}
+    post:
+      security:
+        - bearerAuth: []
+      summary: Tạo bản nháp
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListingPatch'
+      responses:
+        '201':
+          description: Thành công
+          content:
+            application/json:
+              schema: {type: object, properties: {id: {type: string}}}
+  /listings/drafts/{id}:
+    patch:
+      security:
+        - bearerAuth: []
+      summary: Thay nội dung bản nháp bằng dữ liệu biểu mẫu hiện tại
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListingPatch'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema: {type: object, properties: {id: {type: string}}}
+    delete:
+      security:
+        - bearerAuth: []
+      summary: Xóa nháp
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema: {type: object, properties: {id: {type: string}}}
 components:
   securitySchemes:
     bearerAuth:
@@ -1673,6 +1741,8 @@ components:
             - apartment
             - shared
           nullable: false
+        draftId:
+          type: string
     ListingPatch:
       type: object
       additionalProperties: false

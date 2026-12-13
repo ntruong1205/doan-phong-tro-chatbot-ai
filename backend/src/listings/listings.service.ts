@@ -46,11 +46,37 @@ export class ListingsService {
     return version;
   }
 
-  async create(ownerId: string, input: ListingInput) {
+  async drafts(ownerId: string) {
+    const rows = await this.prisma.listingDraft.findMany({ where: { ownerId }, orderBy: { updatedAt: 'desc' } });
+    return rows.map(row => ({ id: String(row.id), updatedAt: row.updatedAt, input: JSON.parse(decryptContact(row.ciphertext)) }));
+  }
+
+  async saveDraft(ownerId: string, input: ListingInput, id?: string) {
+    try {
+      assertListingInput(input);
+      const ciphertext = encryptContact(JSON.stringify(input));
+      if (!id) {
+        const row = await this.prisma.listingDraft.create({ data: { ownerId, ciphertext } });
+        return { id: String(row.id) };
+      }
+      const result = await this.prisma.listingDraft.updateMany({ where: { id: BigInt(id), ownerId }, data: { ciphertext } });
+      if (!result.count) throw new ApiError(404, 'DRAFT_NOT_FOUND', 'Không tìm thấy bản nháp.');
+      return { id };
+    } catch (error) { this.fail(error); }
+  }
+
+  async deleteDraft(ownerId: string, id: string, tx: Prisma.TransactionClient = this.prisma) {
+    const result = await tx.listingDraft.deleteMany({ where: { id: BigInt(id), ownerId } });
+    if (!result.count) throw new ApiError(404, 'DRAFT_NOT_FOUND', 'Không tìm thấy bản nháp.');
+    return { id };
+  }
+
+  async create(ownerId: string, input: ListingInput, draftId?: string) {
     try {
       assertListingInput(input, true);
       const encrypted = encryptContact(input.contact!);
       const result = await this.prisma.$transaction(async (tx) => {
+        if (draftId) await this.deleteDraft(ownerId, draftId, tx);
         const listing = await tx.listing.create({ data: { ownerId } });
         const version = await this.createVersion(tx, listing.id, 1, { ...input, contactEncrypted: encrypted }, ListingStatus.pending_review);
         return { listing, version };

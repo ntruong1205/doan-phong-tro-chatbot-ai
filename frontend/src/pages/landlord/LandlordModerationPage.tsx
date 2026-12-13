@@ -1,3 +1,4 @@
+import { usePortalRows } from '../../hooks/usePortalRows'
 import { useState } from 'react'
 import { AlertCircle, ClipboardCheck, Pencil } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
@@ -21,7 +22,7 @@ interface ModerationItem {
 
 const STATUS_TABS: Array<{ id: 'all' | ListingStatus; label: string }> = [
   { id: 'all', label: 'Tất cả' },
-  { id: ListingStatus.Draft, label: 'Bản nháp' },
+
   { id: ListingStatus.PendingReview, label: 'Chờ duyệt' },
   { id: ListingStatus.Approved, label: 'Đã duyệt' },
   { id: ListingStatus.Rejected, label: 'Bị từ chối' },
@@ -38,8 +39,7 @@ export function LandlordModerationPage() {
   const location = useLocation()
   const basePath = resolvePortalBasePath(location.pathname, 'landlord')
 
-  const [loadState] = useState<PortalBlockState | 'ready'>('unavailable')
-  const [items] = useState<ModerationItem[]>([])
+  const { loadState, rows: items } = usePortalRows<ModerationItem>('/listings/mine')
   const [activeTab, setActiveTab] = useState<'all' | ListingStatus>('all')
 
   const filtered =

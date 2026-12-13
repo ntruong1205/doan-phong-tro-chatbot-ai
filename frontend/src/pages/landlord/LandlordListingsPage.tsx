@@ -1,3 +1,5 @@
+import { usePortalRows } from '../../hooks/usePortalRows'
+import { apiRequest } from '../../services/apiClient'
 import { useMemo, useState } from 'react'
 import { BedDouble, CheckCircle2, Eye, EyeOff, Pencil, Plus, Search } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
@@ -33,8 +35,8 @@ export function LandlordListingsPage() {
   const location = useLocation()
   const basePath = resolvePortalBasePath(location.pathname, 'landlord')
 
-  const [loadState] = useState<PortalBlockState | 'ready'>('unavailable')
-  const [listings, setListings] = useState<Listing[]>([])
+  const { loadState, rows: listings, setRows: setListings } = usePortalRows<Listing>('/listings/mine')
+  const [actionError, setActionError] = useState('')
   const [keyword, setKeyword] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [visibilityFilter, setVisibilityFilter] = useState<VisibilityFilter>('all')
@@ -79,13 +81,15 @@ export function LandlordListingsPage() {
       setPendingAction(null)
       return
     }
+    setActionError('')
     const { type, listing } = pendingAction
     setPendingAction(null)
     try {
       if (type === 'hide') {
-        await landlordService.hideOwnListing(accessToken, listing.id)
+        if (listing.hidden) await apiRequest('/listings/' + listing.id + '/reopen', { method: 'POST', token: accessToken })
+        else await landlordService.hideOwnListing(accessToken, listing.id)
         setListings((prev) =>
-          prev.map((item) => (item.id === listing.id ? { ...item, hidden: true } : item)),
+          prev.map((item) => (item.id === listing.id ? { ...item, hidden: !listing.hidden } : item)),
         )
       } else {
         const nextAvail = !listing.available
@@ -95,12 +99,13 @@ export function LandlordListingsPage() {
         )
       }
     } catch {
-      // Handled when list endpoint is connected
+      setActionError('Không thể cập nhật. Tin bị quản trị viên ẩn chỉ có thể được xử lý bởi quản trị viên.')
     }
   }
 
   return (
     <div className="space-y-6">
+      {actionError && <p role="alert" className="text-red-700">{actionError}</p>}
       <PortalPageHeader
         title="Quản lý tin đăng"
         description="Theo dõi trạng thái kiểm duyệt, hiển thị công khai và cập nhật tình trạng phòng."
@@ -241,7 +246,7 @@ export function LandlordListingsPage() {
                               : 'bg-[#EFF6FF] text-[#2457D6]'
                           }`}
                         >
-                          {listing.hidden ? 'Đang ẩn' : 'Đang hiển thị'}
+                          {listing.hidden ? 'Đang ẩn' : listing.available && listing.status === 'approved' ? 'Đang hiển thị' : 'Chưa công khai'}
                         </span>
                         <span
                           className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold ${
@@ -259,7 +264,7 @@ export function LandlordListingsPage() {
 
                   <div className="flex shrink-0 flex-wrap items-center gap-2">
                     <Link
-                      to={`/listings/${listing.id}`}
+                      to={listing.status === 'approved' && !listing.hidden && listing.available ? `/listings/${listing.id}` : `${basePath}/listings/${listing.id}/edit`}
                       className="inline-flex h-9 items-center gap-1.5 rounded-[9px] bg-[#F8FAFC] px-3 text-[13px] font-semibold text-[#0F172A] hover:bg-[#EFF6FF]"
                     >
                       <Eye className="h-3.5 w-3.5" />
@@ -279,16 +284,16 @@ export function LandlordListingsPage() {
                     >
                       {listing.available ? 'Hết phòng' : 'Còn phòng'}
                     </button>
-                    {!listing.hidden ? (
+                    {
                       <button
                         type="button"
                         onClick={() => setPendingAction({ type: 'hide', listing })}
                         className="inline-flex h-9 items-center gap-1 rounded-[9px] bg-[#FEE2E2]/70 px-3 text-[13px] font-semibold text-[#B91C1C] hover:bg-[#FEE2E2]"
                       >
                         <EyeOff className="h-3.5 w-3.5" />
-                        <span>Ẩn tin</span>
+                        <span>{listing.hidden ? 'Mở lại' : 'Ẩn tin'}</span>
                       </button>
-                    ) : null}
+                    }
                   </div>
                 </article>
               )
@@ -351,14 +356,14 @@ export function LandlordListingsPage() {
         open={Boolean(pendingAction)}
         title={
           pendingAction?.type === 'hide'
-            ? 'Ẩn tin đăng này?'
+            ? pendingAction.listing.hidden ? 'Mở lại tin này?' : 'Ẩn tin đăng này?'
             : pendingAction?.listing.available
               ? 'Đánh dấu đã hết phòng?'
               : 'Mở lại tình trạng còn phòng?'
         }
         description={
           pendingAction?.type === 'hide'
-            ? `Tin "${pendingAction.listing.title}" sẽ không còn hiển thị công khai.`
+            ? pendingAction.listing.hidden ? 'Chỉ tin đã duyệt và còn phòng mới được hiển thị.' : `Tin "${pendingAction.listing.title}" sẽ không còn hiển thị công khai.`
             : 'Tình trạng phòng sẽ được cập nhật ngay trên tin đăng của bạn.'
         }
         confirmLabel="Xác nhận"

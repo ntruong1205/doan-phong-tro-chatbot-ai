@@ -40,7 +40,19 @@ model ChatMessage {
   @@map("chat_messages")
 }
 
+model ListingDraft {
+  id         BigInt   @id @default(autoincrement())
+  ownerId    String   @map("owner_id") @db.Uuid
+  owner      User     @relation(fields: [ownerId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  ciphertext String
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([ownerId, updatedAt(sort: Desc)], map: "listing_draft_owner_idx")
+  @@map("listing_drafts")
+}
+
 model User {
+  drafts        ListingDraft[]
   conversations ChatConversation[]
   contactLogs   ContactLog[]
   displayName   String?            @map("display_name") @db.VarChar(80)

@@ -1,3 +1,5 @@
+import { usePortalRows } from '../../hooks/usePortalRows'
+import type { Listing } from '../../types/api'
 import { Building2, Clock, Eye, Plus, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { PortalContentCard, PortalPageHeader } from '../../components/student/PortalPrimitives'
@@ -13,11 +15,13 @@ export function LandlordOverviewPage() {
   const location = useLocation()
   const basePath = resolvePortalBasePath(location.pathname, 'landlord')
 
+  const { rows, loadState } = usePortalRows<Listing>('/listings/mine')
+  const count = (filter: (row: Listing) => boolean) => loadState === 'ready' ? rows.filter(filter).length : '—'
   const stats = [
-    { label: 'Tổng tin đăng', value: '—', Icon: Building2, tone: 'bg-[#EFF6FF] text-[#2457D6]' },
-    { label: 'Đang hiển thị', value: '—', Icon: Eye, tone: 'bg-[#CCFBF1] text-[#0F766E]' },
-    { label: 'Chờ duyệt', value: '—', Icon: Clock, tone: 'bg-[#FEF3C7] text-[#B45309]' },
-    { label: 'Bị từ chối', value: '—', Icon: ShieldAlert, tone: 'bg-[#FEE2E2] text-[#B91C1C]' },
+    { label: 'Tổng tin đăng', value: count(() => true), Icon: Building2, tone: 'bg-[#EFF6FF] text-[#2457D6]' },
+    { label: 'Đang hiển thị', value: count(r => r.status === 'approved' && !r.hidden && !!r.available), Icon: Eye, tone: 'bg-[#CCFBF1] text-[#0F766E]' },
+    { label: 'Chờ duyệt', value: count(r => r.status === 'pending_review'), Icon: Clock, tone: 'bg-[#FEF3C7] text-[#B45309]' },
+    { label: 'Bị từ chối', value: count(r => r.status === 'rejected'), Icon: ShieldAlert, tone: 'bg-[#FEE2E2] text-[#B91C1C]' },
   ] as const
 
   return (
@@ -75,10 +79,10 @@ export function LandlordOverviewPage() {
             </span>
             <div>
               <p className="text-[14.5px] font-semibold leading-[1.4] text-[#0F172A]">
-                Danh sách tin gần đây đang được hoàn thiện
+                {rows[0]?.title ?? (loadState === 'loading' ? 'Đang tải…' : loadState === 'error' ? 'Lỗi tải tin' : 'Chưa có tin đăng')}
               </p>
               <p className="mt-1 text-[14px] leading-[1.6] text-[#64748B]">
-                Các tin đăng mới nhất và trạng thái duyệt của bạn sẽ hiển thị tại đây khi hệ thống hỗ trợ.
+                {rows[0] ? 'Phiên bản ' + rows[0].version + ' · ' + (rows[0].rejectionReason || ({approved:'Đã duyệt', pending_review:'Chờ duyệt', rejected:'Bị từ chối', draft:'Nháp'})[rows[0].status]) : 'Bạn có thể lưu nháp trước khi gửi duyệt.'}
               </p>
             </div>
           </div>

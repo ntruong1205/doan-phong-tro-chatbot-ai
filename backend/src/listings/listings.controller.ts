@@ -37,6 +37,28 @@ export class ListingsController {
     return this.listings.ownListings(user.id);
   }
 
+  @Roles(Role.Landlord)
+  @Get('drafts')
+  drafts(@CurrentUser() user: AuthenticatedUser) { return this.listings.drafts(user.id); }
+
+  @Roles(Role.Landlord)
+  @Post('drafts')
+  draft(@CurrentUser() user: AuthenticatedUser, @Body() body: ListingInput) {
+    return this.listings.saveDraft(user.id, objectBody(body, listingFields));
+  }
+
+  @Roles(Role.Landlord)
+  @Patch('drafts/:id')
+  patchDraft(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: ListingInput) {
+    return this.listings.saveDraft(user.id, objectBody(body, listingFields), idValue(id));
+  }
+
+  @Roles(Role.Landlord)
+  @Delete('drafts/:id')
+  deleteDraft(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.listings.deleteDraft(user.id, idValue(id));
+  }
+
   @Public()
   @Get(':id')
   detail(@Param('id') id: string) { return this.listings.publicDetail(idValue(id)); }
@@ -44,7 +66,9 @@ export class ListingsController {
   @Roles(Role.Landlord)
   @Post()
   create(@CurrentUser() user: AuthenticatedUser, @Body() body: ListingInput) {
-    return this.listings.create(user.id, objectBody(body, listingFields) as ListingInput);
+    const { draftId, ...input } = objectBody(body, [...listingFields, 'draftId']);
+    if (draftId !== undefined && typeof draftId !== 'string') throw new ApiError(400, 'INVALID_ID', 'Mã nháp không hợp lệ.');
+    return this.listings.create(user.id, input, draftId === undefined ? undefined : idValue(draftId));
   }
 
   @Roles(Role.Landlord)

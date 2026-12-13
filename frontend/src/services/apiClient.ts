@@ -122,7 +122,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   const url = `${API_BASE_URL}${normalizedPath}`
 
   const requestHeaders = new Headers(headers)
-  if (body !== undefined && !requestHeaders.has('Content-Type')) {
+  if (body !== undefined && !(body instanceof FormData) && !requestHeaders.has('Content-Type')) {
     requestHeaders.set('Content-Type', 'application/json')
   }
   if (token) {
@@ -153,7 +153,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       ...rest,
       signal: controller.signal,
       headers: requestHeaders,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body instanceof FormData ? body : body !== undefined ? JSON.stringify(body) : undefined,
     })
   } catch (error: unknown) {
     if (timedOut) {

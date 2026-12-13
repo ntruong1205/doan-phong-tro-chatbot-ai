@@ -63,6 +63,9 @@ export interface AmenitySummary {
 }
 
 export interface Listing {
+  imageKeys?: string[]
+  roomType?: string | null
+  rejectionReason?: string | null
   id: string
   ownerId?: string
   version: number
@@ -83,6 +86,8 @@ export interface Listing {
 }
 
 export interface ListingInput {
+  roomType?: string
+  draftId?: string
   areaId: number
   title: string
   description: string
