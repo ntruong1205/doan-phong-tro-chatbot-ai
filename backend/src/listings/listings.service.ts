@@ -1,3 +1,4 @@
+import { imageUrl } from './media.controller';
 import { Injectable } from '@nestjs/common';
 import { ApiError } from '../http/api-error';
 import { PrismaService } from '../database/prisma.service';
@@ -76,7 +77,7 @@ export class ListingsService {
           imageKeys: input.imageKeys ?? current.images.map((image) => image.objectKey),
           amenityIds: input.amenityIds ?? current.amenities.map((amenity) => Number(amenity.amenityId)),
         };
-        const needsReview = current.status === ListingStatus.approved &&
+        const needsReview = current.status === ListingStatus.rejected || current.status === ListingStatus.approved &&
           (input.monthlyRentVnd !== undefined || input.address !== undefined || input.imageKeys !== undefined || input.contact !== undefined);
         if (needsReview) {
           const version = await this.createVersion(tx, listing.id, current.versionNo + 1, data, ListingStatus.pending_review);
@@ -105,6 +106,14 @@ export class ListingsService {
     const result = await this.prisma.listing.updateMany({ where: { id: BigInt(id), ownerId }, data: { available } });
     if (!result.count) throw new ApiError(404, 'LISTING_NOT_FOUND', 'Không tìm thấy tin đăng.');
     return { id, available };
+  }
+
+  async reopen(ownerId: string, id: string) {
+    const result = await this.prisma.listing.updateMany({
+      where: { id: BigInt(id), ownerId, adminHidden: false }, data: { hidden: false },
+    });
+    if (!result.count) throw new ApiError(404, 'LISTING_NOT_FOUND', 'Không có tin có thể mở lại.');
+    return { id, hidden: false };
   }
 
   async hide(ownerId: string, id: string) {
@@ -305,7 +314,8 @@ export class ListingsService {
       area: { id: version.area.id.toString(), code: version.area.code, name: version.area.name },
       monthlyRentVnd: version.monthlyRentVnd.toString(), sizeM2: version.sizeM2.toString(), address: version.address,
       latitude: version.latitude?.toString() ?? null, longitude: version.longitude?.toString() ?? null,
-      images: version.images.map((image) => image.objectKey),
+      images: version.images.map((image) => imageUrl(image.objectKey)),
+      imageKeys: includeContact ? version.images.map(image => image.objectKey) : undefined,
       amenities: version.amenities.map((item) => ({ id: item.amenity.id.toString(), code: item.amenity.code, name: item.amenity.name })),
       contact: includeContact ? decryptContact(version.contactEncrypted) : undefined,
     };

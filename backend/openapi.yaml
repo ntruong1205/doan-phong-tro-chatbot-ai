@@ -695,6 +695,32 @@ paths:
     patch: {"summary":"Ẩn vi phạm","security":[{"bearerAuth":[]}],"parameters":[{"in":"path","name":"id","required":true,"schema":{"type":"string"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["hidden","reason"],"properties":{"hidden":{"type":"boolean","enum":[true]},"reason":{"type":"string"}}}}}},"responses":{"200":{"description":"Ẩn vi phạm","content":{"application/json":{"schema":{"type":"object"}}}}}}
   /me/password:
     patch: {"summary":"Đổi mật khẩu và thu hồi phiên","security":[{"bearerAuth":[]}],"parameters":[],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["currentPassword","newPassword"],"properties":{"currentPassword":{"type":"string"},"newPassword":{"type":"string"}}}}}},"responses":{"200":{"description":"Đổi mật khẩu và thu hồi phiên","content":{"application/json":{"schema":{"type":"object"}}}}}}
+  /listings/{id}/reopen:
+    post: {"summary":"Mở lại tin chủ trọ tự ẩn","security":[{"bearerAuth":[]}],"parameters":[{"in":"path","name":"id","required":true,"schema":{"type":"string"}}],"responses":{"201":{"description":"Mở lại tin chủ trọ tự ẩn","content":{"application/json":{"schema":{"type":"object"}}}}}}
+  /media/upload:
+    post:
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, required: [file], properties: { file: { type: string, format: binary } } }
+      responses:
+        '201':
+          description: Ảnh WebP từ JPEG, PNG hoặc WebP tối đa 5 MiB
+          content:
+            application/json:
+              schema: { type: object, properties: { objectKey: { type: string }, url: { type: string } } }
+        '413': { description: Ảnh quá lớn }
+  /media/{key}:
+    get:
+      parameters: [{ in: path, name: key, required: true, schema: { type: string } }]
+      responses:
+        '200':
+          description: Ảnh đã tải lên
+          content:
+            image/webp:
+              schema: { type: string, format: binary }
 components:
   securitySchemes:
     bearerAuth:

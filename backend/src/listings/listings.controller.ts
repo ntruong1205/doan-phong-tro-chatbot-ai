@@ -17,7 +17,7 @@ function objectBody(body: unknown, fields: string[]): Record<string, unknown> {
   return body as Record<string, unknown>;
 }
 function idValue(id: string): string {
-  if (!/^\d+$/.test(id) || BigInt(id) <= 0n) throw new ApiError(400, 'INVALID_ID', 'Mã tin không hợp lệ.');
+  if (!/^[1-9]\d{0,18}$/.test(id) || BigInt(id) > 9223372036854775807n) throw new ApiError(400, 'INVALID_ID', 'Mã tin không hợp lệ.');
   return id;
 }
 
@@ -55,6 +55,12 @@ export class ListingsController {
   @Patch(':id')
   update(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: ListingInput) {
     return this.listings.update(user.id, idValue(id), objectBody(body, listingFields) as ListingInput);
+  }
+
+  @Roles(Role.Landlord)
+  @Post(':id/reopen')
+  reopen(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.listings.reopen(user.id, idValue(id));
   }
 
   @Roles(Role.Landlord)
