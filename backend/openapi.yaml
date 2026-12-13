@@ -283,13 +283,46 @@ paths:
         '200': { description: Chi tiết tin thuộc chủ trọ đã xác thực }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { description: Không tìm thấy tin thuộc chủ trọ }
+  /listings/mine:
+    get:
+      operationId: listOwnListings
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Phiên bản mới nhất của mỗi tin thuộc chủ trọ
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  allOf:
+                    - $ref: '#/components/schemas/ListingFields'
+                    - type: object
+                      properties:
+                        status: { type: string, enum: [draft, pending_review, approved, rejected] }
+                        rejectionReason: { type: string, nullable: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /listings/moderation/pending:
     get:
       operationId: getPendingListings
       summary: Admin xem hàng đợi kiểm duyệt
       security: [{ bearerAuth: [] }]
       responses:
-        '200': { description: Danh sách phiên bản chờ duyệt }
+        '200':
+          description: Danh sách phiên bản chờ duyệt
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  allOf:
+                    - $ref: '#/components/schemas/ListingFields'
+                    - type: object
+                      required: [versionId, status]
+                      properties:
+                        versionId: { type: string }
+                        submittedAt: { type: string, format: date-time }
+                        status: { type: string, enum: [pending_review] }
         '403': { $ref: '#/components/responses/Forbidden' }
   /listings/moderation/{versionId}/approve:
     post:
@@ -388,12 +421,19 @@ components:
         imageKeys: { type: array, items: { type: string } }
         amenityIds: { type: array, items: { type: integer } }
     Listing:
+      allOf:
+        - $ref: '#/components/schemas/ListingFields'
+        - type: object
+          properties:
+            status: { type: string, enum: [approved] }
+    ListingFields:
       type: object
       description: contact không được trả trong API công khai.
       properties:
         id: { type: string }
         version: { type: integer }
-        status: { type: string, enum: [approved] }
+        hidden: { type: boolean }
+        available: { type: boolean }
         title: { type: string }
         description: { type: string }
         monthlyRentVnd: { type: string }

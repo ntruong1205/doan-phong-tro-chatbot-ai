@@ -237,8 +237,37 @@ export class ListingsService {
     return this.serialize(listing, listing.versions[0], true);
   }
 
+  async ownListings(ownerId: string) {
+    const rows = await this.prisma.listing.findMany({
+      where: { ownerId },
+      orderBy: { id: 'desc' },
+      include: {
+        versions: {
+          orderBy: { versionNo: 'desc' }, take: 1,
+          include: {
+            area: true, images: { orderBy: { position: 'asc' } },
+            amenities: { include: { amenity: true } },
+            logs: { orderBy: { decidedAt: 'desc' }, take: 1 },
+          },
+        },
+      },
+    });
+    return rows.flatMap((listing) => {
+      const version = listing.versions[0];
+      if (!version) return [];
+      return [{
+        ...this.serialize(listing, version, false),
+        rejectionReason: version.status === ListingStatus.rejected ? version.logs[0]?.reason : undefined,
+      }];
+    });
+  }
+
   async pending() {
-    return this.prisma.listingVersion.findMany({ where: { status: ListingStatus.pending_review }, orderBy: { submittedAt: 'asc' }, include: { listing: true, area: true, images: { orderBy: { position: 'asc' } }, amenities: { include: { amenity: true } } } }).then((rows) => rows.map((version) => this.serialize(version.listing, version, false)));
+    return this.prisma.listingVersion.findMany({ where: { status: ListingStatus.pending_review }, orderBy: { submittedAt: 'asc' }, include: { listing: true, area: true, images: { orderBy: { position: 'asc' } }, amenities: { include: { amenity: true } } } }).then((rows) => rows.map((version) => ({
+      ...this.serialize(version.listing, version, false),
+      versionId: version.id.toString(),
+      submittedAt: version.submittedAt?.toISOString(),
+    })));
   }
 
   async moderate(adminId: string, id: string, decision: 'approved' | 'rejected', reason?: string) {

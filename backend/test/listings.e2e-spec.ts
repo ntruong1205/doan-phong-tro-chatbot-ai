@@ -44,9 +44,20 @@ describe('Listing management and moderation', () => {
     expect(created.body.error.code).toBe('VALIDATION_ERROR');
     const listing = await app.post('/api/v1/listings').set(auth('owner-a')).send(input()).expect(201);
     expect(listing.body.status).toBe('pending_review');
+    await app.get('/api/v1/listings/mine').set(auth('owner-b')).expect(200, []);
+    await app.get('/api/v1/listings/mine').set(auth('student')).expect(403);
+    const own = await app.get('/api/v1/listings/mine').set(auth('owner-a')).expect(200);
+    expect(own.body[0].id).toBe(listing.body.id);
     await app.get('/api/v1/listings').expect(200, []);
     await app.get('/api/v1/listings/' + listing.body.id).expect(404);
     const version = await fixture.pool.query('SELECT id,contact_encrypted FROM listing_versions WHERE listing_id=$1', [listing.body.id]);
+    const queue = '/api/v1/listings/moderation/pending';
+    await app.get(queue).set(auth('owner-a')).expect(403);
+    const pending = await app.get(queue).set(auth('admin')).expect(200);
+    expect(pending.body[0]).toMatchObject({
+      id: listing.body.id, versionId: String(version.rows[0].id), submittedAt: expect.any(String),
+    });
+    expect(pending.body[0].contact).toBeUndefined();
     expect(version.rows[0].contact_encrypted).not.toBe('owner@example.invalid');
     await app.post('/api/v1/listings/moderation/' + version.rows[0].id + '/approve').set(auth('admin')).expect(201);
     const filtered = await app.get(`/api/v1/listings?areaId=${areaId}&minRent=2500000&maxRent=2500000&amenityIds=${amenityId}`).expect(200);

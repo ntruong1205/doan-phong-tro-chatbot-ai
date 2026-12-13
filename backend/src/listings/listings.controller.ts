@@ -31,6 +31,12 @@ export class ListingsController {
     return this.listings.publicList(query);
   }
 
+  @Roles(Role.Landlord)
+  @Get('mine')
+  ownListings(@CurrentUser() user: AuthenticatedUser) {
+    return this.listings.ownListings(user.id);
+  }
+
   @Public()
   @Get(':id')
   detail(@Param('id') id: string) { return this.listings.publicDetail(idValue(id)); }
