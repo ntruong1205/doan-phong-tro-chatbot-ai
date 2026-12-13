@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "scripts": {
     "test": "npm run test:e2e",
+    "db:demo": "node scripts/demo.cjs",
     "db:seed": "node scripts/seed.cjs",
     "db:generate": "prisma generate",
     "db:deploy": "prisma migrate deploy",

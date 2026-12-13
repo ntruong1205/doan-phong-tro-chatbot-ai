@@ -50,6 +50,10 @@ Set-Location ..
 
 Chỉ seed trên localhost ở môi trường phát triển. Seed không đặt lại mật khẩu đã có. Các lần cập nhật sau dùng migrate deploy và generate. Script khởi động không tự thay đổi schema. Với PostgreSQL tự cài, khởi động dịch vụ trước.
 
+## Dữ liệu minh họa
+
+Sau khi seed và khởi động API cục bộ, chạy `npm run db:demo` từ backend. Lệnh tạo tài khoản mẫu trong `.env.demo`, đăng bảy tin có sơ đồ minh họa, duyệt riêng các tin vừa tạo bằng admin mẫu. Tọa độ và liên hệ là giả lập. Không đưa các tệp môi trường vào Git.
+
 ## Tích hợp
 
 Xem [OpenAPI](openapi.yaml). Gửi JWT bằng header Authorization với tiền tố Bearer. Đổi mật khẩu và khóa tài khoản thu hồi phiên cũ.
