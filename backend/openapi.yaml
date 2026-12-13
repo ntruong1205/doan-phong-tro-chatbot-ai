@@ -87,9 +87,11 @@ paths:
       summary: Tìm tin mới nhất được duyệt và đang công khai
       parameters:
         - { name: areaId, in: query, schema: { type: string, pattern: '^\d+$' } }
-        - { name: minRent, in: query, schema: { type: string, pattern: '^\d+$' } }
-        - { name: maxRent, in: query, schema: { type: string, pattern: '^\d+$' } }
-        - { name: amenityIds, in: query, description: Danh sách ID phân cách bằng dấu phẩy, schema: { type: string } }
+        - { name: minRent, in: query, description: "Tên tham số cũ; dùng minPrice thay thế, không gửi đồng thời", schema: { type: string, pattern: '^\d+$' } }
+        - { name: maxRent, in: query, description: "Tên tham số cũ; dùng maxPrice thay thế, không gửi đồng thời", schema: { type: string, pattern: '^\d+$' } }
+        - { name: minPrice, in: query, description: "Giá tối thiểu VND/tháng, bao gồm biên; alias tương thích của minRent", schema: { type: string, pattern: '^\d+$' } }
+        - { name: maxPrice, in: query, description: "Giá tối đa VND/tháng, bao gồm biên; alias tương thích của maxRent", schema: { type: string, pattern: '^\d+$' } }
+        - { name: amenityIds, in: query, style: form, explode: true, description: "Có thể lặp tham số hoặc gửi dạng CSV; kết quả phải có tất cả tiện ích", schema: { type: array, items: { type: string, pattern: '^\d+$' } } }
       responses:
         '200':
           description: Tin công khai
@@ -138,6 +140,116 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { description: Không tìm thấy tin thuộc chủ trọ }
+  /listings/{id}/location:
+    patch:
+      operationId: updateOwnListingLocation
+      summary: Chủ trọ cập nhật ghim trên tin đang công khai của mình
+      description: Chỉ sửa tọa độ phiên bản đã duyệt mới nhất, không tạo phiên bản duyệt lại. Quy tắc này cần PO xác nhận trước production.
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, pattern: '^\d+$' } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [latitude, longitude]
+              properties:
+                latitude: { type: number, minimum: -90, maximum: 90 }
+                longitude: { type: number, minimum: -180, maximum: 180 }
+      responses:
+        '200': { description: "Vị trí đã cập nhật; response có id, latitude và longitude" }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Không tìm thấy tin thuộc chủ trọ }
+        '409': { description: Tin không ở trạng thái được công khai }
+  /me/favorites:
+    get:
+      operationId: listMyFavorites
+      summary: Sinh viên xem các tin đã lưu, còn được công khai
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Danh sách tin công khai đã lưu của sinh viên hiện tại
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Listing' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /listings/{id}/favorite:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, pattern: '^\d+$' } }]
+    put:
+      operationId: saveFavorite
+      summary: Lưu tin đang công khai (lặp an toàn)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Tin đã lưu; lặp lại không tạo bản ghi trùng, content: { application/json: { schema: { $ref: '#/components/schemas/FavoriteResult' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Tin không tồn tại hoặc không công khai }
+    delete:
+      operationId: removeFavorite
+      summary: Bỏ lưu tin (lặp an toàn)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Tin đã bỏ lưu hoặc chưa được lưu, content: { application/json: { schema: { $ref: '#/components/schemas/FavoriteResult' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /listings/{id}/contact:
+    get:
+      operationId: getListingContact
+      summary: Sinh viên đăng nhập xem thông tin liên hệ của tin công khai
+      description: Thông tin liên hệ không xuất hiện trong danh sách hoặc chi tiết công khai. Quyền xem trực tiếp cần PO xác nhận trước production.
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, pattern: '^\d+$' } }]
+      responses:
+        '200': { description: Thông tin liên hệ đã giải mã, content: { application/json: { schema: { $ref: '#/components/schemas/ListingContact' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Tin không tồn tại hoặc không công khai }
+        '503': { description: Cấu hình giải mã liên hệ chưa sẵn sàng }
+  /listings/{id}/contact-requests:
+    post:
+      operationId: createListingContactRequest
+      summary: Sinh viên gửi yêu cầu liên hệ cho chủ trọ
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, pattern: '^\d+$' } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [message]
+              properties:
+                message: { type: string, minLength: 1, maxLength: 300 }
+      responses:
+        '201': { description: "Yêu cầu đã được lưu; không gửi email", content: { application/json: { schema: { $ref: '#/components/schemas/ContactRequest' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Tin không tồn tại hoặc không công khai }
+  /me/contact-requests:
+    get:
+      operationId: listMyContactRequests
+      summary: Sinh viên xem yêu cầu liên hệ đã gửi
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Các yêu cầu của tài khoản hiện tại, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ContactRequest' } } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /landlord/contact-requests:
+    get:
+      operationId: listLandlordContactRequests
+      summary: Chủ trọ xem yêu cầu nhận được từ tin của mình
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Các yêu cầu gửi tới tin của chủ trọ hiện tại, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ContactRequest' } } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /listings/{id}/hide:
     post:
       operationId: hideOwnListing
@@ -297,6 +409,29 @@ components:
         id: { type: string }
         version: { type: integer }
         status: { type: string, enum: [pending_review] }
+    FavoriteResult:
+      type: object
+      additionalProperties: false
+      required: [listingId, saved]
+      properties:
+        listingId: { type: string }
+        saved: { type: boolean }
+    ListingContact:
+      type: object
+      additionalProperties: false
+      required: [contact]
+      properties:
+        contact: { type: string, description: Contact information decrypted by the backend for the authenticated student. }
+    ContactRequest:
+      type: object
+      additionalProperties: false
+      required: [requestId, listingId, message, status, createdAt]
+      properties:
+        requestId: { type: string }
+        listingId: { type: string }
+        message: { type: string }
+        status: { type: string, enum: [pending] }
+        createdAt: { type: string, format: date-time }
     Credentials:
       type: object
       additionalProperties: false
