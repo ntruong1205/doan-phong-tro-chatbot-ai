@@ -1,0 +1,301 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  student
+  landlord
+  admin
+
+  @@map("vai_tro_nguoi_dung")
+}
+
+model ChatConversation {
+  id        String        @id @default(uuid()) @db.Uuid
+  studentId String        @map("student_id") @db.Uuid
+  student   User          @relation(fields: [studentId], references: [id], onUpdate: NoAction, onDelete: Cascade)
+  updatedAt DateTime      @default(now()) @map("updated_at") @db.Timestamptz(3)
+  messages  ChatMessage[]
+
+  @@index([studentId, updatedAt(sort: Desc)], map: "chat_owner_idx")
+  @@map("chat_conversations")
+}
+
+model ChatMessage {
+  id             BigInt           @id @default(autoincrement())
+  conversationId String           @map("conversation_id") @db.Uuid
+  conversation   ChatConversation @relation(fields: [conversationId], references: [id], onUpdate: NoAction, onDelete: Cascade)
+  role           String
+  ciphertext     String
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([conversationId, id], map: "chat_thread_idx")
+  @@index([createdAt], map: "chat_time_idx")
+  @@map("chat_messages")
+}
+
+model ListingDraft {
+  id         BigInt   @id @default(autoincrement())
+  ownerId    String   @map("owner_id") @db.Uuid
+  owner      User     @relation(fields: [ownerId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  ciphertext String
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([ownerId, updatedAt(sort: Desc)], map: "listing_draft_owner_idx")
+  @@map("listing_drafts")
+}
+
+model User {
+  drafts        ListingDraft[]
+  conversations ChatConversation[]
+  contactLogs   ContactLog[]
+  displayName   String?            @map("display_name") @db.VarChar(80)
+  id            String             @id @default(uuid()) @map("ma_nguoidung") @db.Uuid
+  email         String             @unique
+  passwordHash  String             @map("matkhau")
+  role          Role               @map("vaitro")
+  createdAt     DateTime           @default(now()) @map("ngaytao") @db.Timestamptz(3)
+
+  lockedAt         DateTime?         @map("locked_at") @db.Timestamptz(3)
+  sessionVersion   Int               @default(0) @map("session_version")
+  handlingLogs     HandlingLog[]
+  violationReports ViolationReport[]
+  reviews          Review[]
+  ownedListings    Listing[]         @relation("ListingOwner")
+  moderationLogs   ModerationLog[]
+  favorites        Favorite[]
+  contactRequests  ContactRequest[]
+
+  @@map("nguoi_dung")
+}
+
+enum ListingStatus {
+  draft
+  pending_review
+  approved
+  rejected
+
+  @@map("listing_status")
+}
+
+enum ModerationDecision {
+  approved
+  rejected
+
+  @@map("moderation_decision")
+}
+
+model Area {
+  id       BigInt           @id @default(autoincrement())
+  code     String           @unique @db.VarChar
+  name     String
+  versions ListingVersion[]
+
+  @@map("areas")
+}
+
+model Amenity {
+  id               BigInt           @id @default(autoincrement())
+  code             String           @unique @db.VarChar
+  name             String
+  listingAmenities ListingAmenity[]
+
+  @@map("amenities")
+}
+
+model ContactLog {
+  id        BigInt   @id @default(autoincrement())
+  studentId String   @map("student_id") @db.Uuid
+  listingId BigInt   @map("listing_id")
+  viewedAt  DateTime @default(now()) @map("viewed_at") @db.Timestamptz(6)
+  student   User     @relation(fields: [studentId], references: [id], onUpdate: NoAction, onDelete: Cascade)
+  listing   Listing  @relation(fields: [listingId], references: [id], onUpdate: NoAction, onDelete: Cascade)
+
+  @@index([studentId, viewedAt(sort: Desc)], map: "contact_logs_student_idx")
+  @@map("contact_logs")
+}
+
+model Listing {
+  contactLogs      ContactLog[]
+  adminHidden      Boolean           @default(false) @map("admin_hidden")
+  id               BigInt            @id @default(autoincrement())
+  ownerId          String            @map("owner_id") @db.Uuid
+  hidden           Boolean           @default(false) @map("is_hidden")
+  available        Boolean           @default(true) @map("is_available")
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  owner            User              @relation("ListingOwner", fields: [ownerId], references: [id], onUpdate: NoAction, onDelete: Restrict)
+  versions         ListingVersion[]
+  reviews          Review[]
+  violationReports ViolationReport[]
+  favorites        Favorite[]
+  favoriteEvents   FavoriteEvent[]
+  contactRequests  ContactRequest[]
+
+  @@index([createdAt], map: "listings_created_at_idx")
+  @@index([ownerId], map: "listings_owner")
+  @@map("listings")
+}
+
+model ListingVersion {
+  roomType         String?          @map("room_type")
+  id               BigInt           @id @default(autoincrement())
+  listingId        BigInt           @map("listing_id")
+  versionNo        Int              @map("version_no")
+  areaId           BigInt           @map("area_id")
+  title            String
+  description      String
+  monthlyRentVnd   BigInt           @map("monthly_rent_vnd")
+  sizeM2           Decimal          @map("size_m2") @db.Decimal(10, 2)
+  address          String
+  latitude         Decimal?         @db.Decimal(9, 6)
+  longitude        Decimal?         @db.Decimal(9, 6)
+  contactEncrypted String           @map("contact_encrypted")
+  status           ListingStatus    @default(draft)
+  submittedAt      DateTime?        @map("submitted_at") @db.Timestamptz(6)
+  listing          Listing          @relation(fields: [listingId], references: [id], onUpdate: NoAction, onDelete: Cascade)
+  area             Area             @relation(fields: [areaId], references: [id], onUpdate: NoAction, onDelete: Restrict)
+  images           ListingImage[]
+  amenities        ListingAmenity[]
+  logs             ModerationLog[]
+
+  @@unique([listingId, versionNo])
+  @@index([status, submittedAt], map: "listing_versions_status")
+  @@map("listing_versions")
+}
+
+model ListingImage {
+  id        BigInt         @id @default(autoincrement())
+  versionId BigInt         @map("version_id")
+  objectKey String         @map("object_key")
+  position  Int
+  version   ListingVersion @relation(fields: [versionId], references: [id], onUpdate: NoAction, onDelete: Cascade)
+
+  @@unique([versionId, position])
+  @@map("listing_images")
+}
+
+model ListingAmenity {
+  versionId BigInt         @map("version_id")
+  amenityId BigInt         @map("amenity_id")
+  version   ListingVersion @relation(fields: [versionId], references: [id], onUpdate: NoAction, onDelete: Cascade)
+  amenity   Amenity        @relation(fields: [amenityId], references: [id], onUpdate: NoAction, onDelete: Restrict)
+
+  @@id([versionId, amenityId])
+  @@index([amenityId, versionId], map: "listing_amenities_amenity_version")
+  @@map("listing_amenities")
+}
+
+model ModerationLog {
+  id          BigInt             @id @default(autoincrement())
+  versionId   BigInt             @map("version_id")
+  moderatorId String             @map("moderator_id") @db.Uuid
+  decision    ModerationDecision
+  reason      String?
+  decidedAt   DateTime           @default(now()) @map("decided_at") @db.Timestamptz(6)
+  version     ListingVersion     @relation(fields: [versionId], references: [id], onUpdate: NoAction, onDelete: Cascade)
+  moderator   User               @relation(fields: [moderatorId], references: [id], onUpdate: NoAction, onDelete: Restrict)
+
+  @@index([decidedAt], map: "moderation_logs_decided_at_idx")
+  @@map("moderation_logs")
+}
+
+model Review {
+  id        BigInt    @id @default(autoincrement())
+  studentId String    @map("student_id") @db.Uuid
+  listingId BigInt    @map("listing_id")
+  rating    Int
+  comment   String
+  hiddenAt  DateTime? @map("hidden_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  student   User      @relation(fields: [studentId], references: [id], onUpdate: NoAction, onDelete: Restrict)
+  listing   Listing   @relation(fields: [listingId], references: [id], onUpdate: NoAction, onDelete: Cascade)
+
+  violationReports ViolationReport[]
+
+  @@unique([studentId, listingId])
+  @@index([listingId, createdAt(sort: Desc), id(sort: Desc)], map: "reviews_listing_created_at_idx")
+  @@map("reviews")
+}
+
+enum ReportStatus {
+  new
+  in_progress
+  resolved
+
+  @@map("report_status")
+}
+
+model ViolationReport {
+  description String?
+  id          BigInt       @id @default(autoincrement())
+  reporterId  String       @map("reporter_id") @db.Uuid
+  listingId   BigInt?      @map("listing_id")
+  reviewId    BigInt?      @map("review_id")
+  reason      String
+  status      ReportStatus @default(new)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime     @default(now()) @map("updated_at") @db.Timestamptz(6)
+  reporter    User         @relation(fields: [reporterId], references: [id], onUpdate: NoAction, onDelete: Restrict)
+  listing     Listing?     @relation(fields: [listingId], references: [id], onUpdate: NoAction, onDelete: Cascade)
+  review      Review?      @relation(fields: [reviewId], references: [id], onUpdate: NoAction, onDelete: Cascade)
+
+  @@index([status, createdAt(sort: Desc), id(sort: Desc)], map: "violation_reports_status_created_at_idx")
+  @@index([createdAt(sort: Desc), id(sort: Desc)], map: "violation_reports_created_at_idx")
+  @@map("violation_reports")
+}
+
+model HandlingLog {
+  id         BigInt   @id @default(autoincrement())
+  actorId    String   @map("actor_id") @db.Uuid
+  action     String
+  targetType String   @map("target_type")
+  targetId   String   @map("target_id")
+  reason     String
+  occurredAt DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  actor      User     @relation(fields: [actorId], references: [id], onUpdate: NoAction, onDelete: Restrict)
+
+  @@map("handling_logs")
+}
+
+model Favorite {
+  studentId String   @map("student_id") @db.Uuid
+  listingId BigInt   @map("listing_id")
+  savedAt   DateTime @default(now()) @map("saved_at") @db.Timestamptz(6)
+  student   User     @relation(fields: [studentId], references: [id], onUpdate: NoAction, onDelete: Restrict)
+  listing   Listing  @relation(fields: [listingId], references: [id], onUpdate: NoAction, onDelete: Cascade)
+
+  @@id([studentId, listingId])
+  @@index([studentId, savedAt(sort: Desc), listingId], map: "favorites_student_saved_at")
+  @@map("favorites")
+}
+
+model FavoriteEvent {
+  id         BigInt   @id @default(autoincrement())
+  listingId  BigInt   @map("listing_id")
+  occurredAt DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  listing    Listing  @relation(fields: [listingId], references: [id], onUpdate: NoAction, onDelete: Cascade)
+
+  @@index([occurredAt], map: "favorite_events_occurred_at_idx")
+  @@map("favorite_events")
+}
+
+model ContactRequest {
+  id        BigInt   @id @default(autoincrement())
+  studentId String   @map("student_id") @db.Uuid
+  listingId BigInt   @map("listing_id")
+  message   String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  student   User     @relation(fields: [studentId], references: [id], onUpdate: NoAction, onDelete: Restrict)
+  listing   Listing  @relation(fields: [listingId], references: [id], onUpdate: NoAction, onDelete: Cascade)
+
+  @@index([studentId, createdAt(sort: Desc), id(sort: Desc)], map: "contact_requests_student_created")
+  @@index([listingId, createdAt(sort: Desc), id(sort: Desc)], map: "contact_requests_listing_created")
+  @@index([createdAt], map: "contact_requests_created_at_idx")
+  @@map("contact_requests")
+}

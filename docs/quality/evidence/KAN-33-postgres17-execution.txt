@@ -1,0 +1,40 @@
+KAN-33 PostgreSQL 17 execution evidence
+Date: 2026-12-13 Asia/Saigon
+Source commit: 28d31b4105f01c503558ee826ae9921667eaf117
+Database: disposable container kan33-db-verify-20261213, database kan33_test
+Safety: container-only DB, loopback-only ephemeral port; fixture transaction rolled back. No shared/production database.
+
+Commands and exit codes:
+- npm ci (backend): exit 0; 659 packages installed. npm reported 19 moderate audit findings; no audit fix was run.
+- docker run --rm -d --name kan33-db-verify-20261213 -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=[test-local only, omitted] -e POSTGRES_DB=kan33_test -p 127.0.0.1::5432 postgres:17: exit 0.
+- docker exec ... pg_isready: exit 0.
+- docker exec ... psql ... SHOW server_version: exit 0; 17.12 (Debian 17.12-1.pgdg13+1).
+- npm run db:generate: exit 0; Prisma Client 7.10.1 generated.
+- npm run db:deploy:test against empty kan33_test: exit 0; applied 20261213000000_init_nguoi_dung then 20261213010000_listing_moderation.
+- psql -v ON_ERROR_STOP=1 with docs/quality/KAN-33-kiem-tra-rang-buoc-schema-tich-hop.sql: exit 0. Output:
+  BEGIN
+  DO
+  INSERT 0 3
+  INSERT 0 1 (areas)
+  INSERT 0 1 (amenities)
+  INSERT 0 1 (listings)
+  INSERT 0 1 (listing_versions)
+  INSERT 0 1 (listing_images)
+  INSERT 0 1 (listing_amenities)
+  INSERT 0 1 (moderation_logs)
+  DO
+  ROLLBACK
+- Post-run catalog query: exit 0; PK=9, FK=8, CHECK=18, UNIQUE=4, FIXTURE_ROWS=0, MIGRATIONS_OK=2. Separate presence query: TABLES=9 including Prisma migration bookkeeping, REVIEWS=0, USERS=0, MIGRATIONS=2.
+- npm run db:deploy:test a second time: exit 0; No pending migrations to apply.
+- TEST_DATABASE_URL set only for this shell to the disposable database; npm test: exit 0. TypeScript build succeeded; Jest reported 4 suites passed, 26 tests passed, 0 snapshots.
+- Container stopped and auto-removed after capture; no downgrade executed.
+
+Input hashes (SHA-256):
+- backend/prisma/schema.prisma: 928EE9E12DDD8097FF6FCB7D7300AD914AA441D87D5EEC529B8323544E3965FF
+- backend/prisma/migrations/20261213000000_init_nguoi_dung/migration.sql: 3E74D5AEEFB7E6CAD9B691CC0459ECC6CC2E27DCB42A40BF82ECFDD889E8B98F
+- backend/prisma/migrations/20261213010000_listing_moderation/migration.sql: 3018B1B3FE373DE06261E9CD784AF40F614C5BCCA2A4D74E580F4ACCB5A8EA0D
+- docs/quality/KAN-33-kiem-tra-rang-buoc-schema-tich-hop.sql: 14454472906350329CD87B14990CC2FC66A3D699D3D65ADAB6B8CC6453536E8A
+- KAN-32 Downloads/001_up.sql: CBBDF3F82AE064484A4D621F94C6DDF2DB34F14990254A1ED3DA7C9A3593869F
+- KAN-32 Downloads/001_down.sql: 9385888192EB1CA8E18E89DC454090B968FB537171C251E313A2783B44D0883C (not run)
+- KAN-32 Downloads/test.sql: 8EDBFF14C80D7F515B3AAED7C040D19C2AC7AF4B0478EA14386D47BBECE76758
+- KAN-28 branch docs/quality/KAN-28-kiem-thu-search-tich-hop.sql: 79DFCF3E2992FD4C30926AD67B787A090AD69C94858688E37EFA07AB10B1233C

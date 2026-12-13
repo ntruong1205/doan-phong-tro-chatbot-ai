@@ -18,6 +18,9 @@ jobs:
   pr-policy-check:
     name: pr-policy-check
     runs-on: ubuntu-latest
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -27,7 +30,6 @@ jobs:
       - name: Check Jira issue key in PR title and commits
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
-          BASE_REF: ${{ github.base_ref }}
         run: |
           set -euo pipefail
           if ! printf '%s' "$PR_TITLE" | grep -qE 'KAN-[0-9]+'; then
@@ -35,10 +37,9 @@ jobs:
             exit 1
           fi
 
-          git fetch origin "$BASE_REF" --depth=50 >/dev/null 2>&1 || true
-          COMMITS=$(git log --format=%H "origin/${BASE_REF}..HEAD")
+          COMMITS=$(git log --format=%H "${BASE_SHA}..${HEAD_SHA}")
           if [ -z "$COMMITS" ]; then
-            echo "::error::Khong tim thay commit nao tren nhanh PR so voi ${BASE_REF}."
+            echo "::error::Khong tim thay commit nao tren nhanh PR so voi ${BASE_SHA}."
             exit 1
           fi
 
@@ -69,11 +70,9 @@ jobs:
           echo "OK: Mo ta PR hop le."
 
       - name: Check forbidden files and leaked secrets
-        env:
-          BASE_REF: ${{ github.base_ref }}
         run: |
           set -euo pipefail
-          CHANGED_FILES=$(git diff --name-only --diff-filter=ACMR "origin/${BASE_REF}...HEAD")
+          CHANGED_FILES=$(git diff --name-only --diff-filter=ACMR "${BASE_SHA}...${HEAD_SHA}")
           if [ -n "$CHANGED_FILES" ]; then
             while IFS= read -r file; do
               base=$(basename "$file")
@@ -88,7 +87,7 @@ jobs:
             done <<< "$CHANGED_FILES"
           fi
 
-          ADDED_DIFF=$(git diff -U0 --diff-filter=ACMR "origin/${BASE_REF}...HEAD" -- ':!.github/workflows/pr-check.yml' || true)
+          ADDED_DIFF=$(git diff -U0 --diff-filter=ACMR "${BASE_SHA}...${HEAD_SHA}" || true)
           if printf '%s\n' "$ADDED_DIFF" | grep -E '^\+' | grep -qE '(AIza[0-9A-Za-z_-]{35}|ghp_[0-9A-Za-z]{36}|gho_[0-9A-Za-z]{36}|github_pat_[0-9A-Za-z_]{20,}|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN (RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----)'; then
             echo "::error::Phat hien dau hieu lo API key hoac private key trong diff PR!"
             exit 1
