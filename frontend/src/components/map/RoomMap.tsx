@@ -12,6 +12,7 @@ import {
   Search,
   X,
 } from 'lucide-react'
+import { mapError } from './mapConfig'
 import { RoomieTiles } from './RoomieTiles'
 import { MapContainer, Marker, Popup, useMap, useMapEvents } from 'react-leaflet'
 import { Link } from 'react-router-dom'
@@ -594,7 +595,7 @@ export function RoomMap({
       {tileError ? (
         <div className="pointer-events-none absolute left-4 top-16 z-[400] flex items-center gap-2 rounded-[10px] bg-[#FEF3C7] px-3.5 py-2 text-[12.5px] text-[#92400E] shadow-sm">
           <AlertCircle className="h-4 w-4 shrink-0" />
-          <span>Không thể tải lớp nền bản đồ. Vui lòng kiểm tra kết nối mạng.</span>
+          <span>{mapError}</span>
         </div>
       ) : null}
     </div>

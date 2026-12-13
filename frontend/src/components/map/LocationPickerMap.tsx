@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import { AlertCircle, Compass, MapPin, Minus, Plus, Trash2 } from 'lucide-react'
+import { mapError } from './mapConfig'
 import { RoomieTiles } from './RoomieTiles'
 import { MapContainer, Marker, useMap, useMapEvents } from 'react-leaflet'
 
@@ -139,7 +140,7 @@ export function LocationPickerMap({ latitude, longitude, onChange }: LocationPic
         {tileError ? (
           <div className="pointer-events-none absolute left-3 top-3 z-[400] flex items-center gap-2 rounded-[10px] bg-[#FEF3C7] px-3 py-2 text-[12px] text-[#92400E]">
             <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>Không thể tải lớp nền bản đồ.</span>
+            <span>{mapError}</span>
           </div>
         ) : null}
       </div>
