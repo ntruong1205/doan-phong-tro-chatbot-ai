@@ -17,11 +17,119 @@ enum Role {
 }
 
 model User {
-  id           String   @id @default(uuid()) @db.Uuid @map("ma_nguoidung")
+  id           String   @id @default(uuid()) @map("ma_nguoidung") @db.Uuid
   email        String   @unique
   passwordHash String   @map("matkhau")
   role         Role     @map("vaitro")
-  createdAt    DateTime @default(now()) @db.Timestamptz(3) @map("ngaytao")
+  createdAt    DateTime @default(now()) @map("ngaytao") @db.Timestamptz(3)
+
+  ownedListings  Listing[]       @relation("ListingOwner")
+  moderationLogs ModerationLog[]
 
   @@map("nguoi_dung")
+}
+
+enum ListingStatus {
+  draft
+  pending_review
+  approved
+  rejected
+
+  @@map("listing_status")
+}
+
+enum ModerationDecision {
+  approved
+  rejected
+
+  @@map("moderation_decision")
+}
+
+model Area {
+  id       BigInt           @id @default(autoincrement())
+  code     String           @unique
+  name     String
+  versions ListingVersion[]
+
+  @@map("areas")
+}
+
+model Amenity {
+  id               BigInt           @id @default(autoincrement())
+  code             String           @unique
+  name             String
+  listingAmenities ListingAmenity[]
+
+  @@map("amenities")
+}
+
+model Listing {
+  id        BigInt           @id @default(autoincrement())
+  ownerId   String           @map("owner_id") @db.Uuid
+  hidden    Boolean          @default(false) @map("is_hidden")
+  available Boolean          @default(true) @map("is_available")
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  owner     User             @relation("ListingOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  versions  ListingVersion[]
+
+  @@map("listings")
+}
+
+model ListingVersion {
+  id               BigInt           @id @default(autoincrement())
+  listingId        BigInt           @map("listing_id")
+  versionNo        Int              @map("version_no")
+  areaId           BigInt           @map("area_id")
+  title            String
+  description      String
+  monthlyRentVnd   BigInt           @map("monthly_rent_vnd")
+  sizeM2           Decimal          @map("size_m2") @db.Decimal(10, 2)
+  address          String
+  latitude         Decimal?         @db.Decimal(9, 6)
+  longitude        Decimal?         @db.Decimal(9, 6)
+  contactEncrypted String           @map("contact_encrypted")
+  status           ListingStatus    @default(draft)
+  submittedAt      DateTime?        @map("submitted_at") @db.Timestamptz(6)
+  listing          Listing          @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  area             Area             @relation(fields: [areaId], references: [id], onDelete: Restrict)
+  images           ListingImage[]
+  amenities        ListingAmenity[]
+  logs             ModerationLog[]
+
+  @@unique([listingId, versionNo])
+  @@map("listing_versions")
+}
+
+model ListingImage {
+  id        BigInt         @id @default(autoincrement())
+  versionId BigInt         @map("version_id")
+  objectKey String         @map("object_key")
+  position  Int
+  version   ListingVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@unique([versionId, position])
+  @@map("listing_images")
+}
+
+model ListingAmenity {
+  versionId BigInt         @map("version_id")
+  amenityId BigInt         @map("amenity_id")
+  version   ListingVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  amenity   Amenity        @relation(fields: [amenityId], references: [id], onDelete: Restrict)
+
+  @@id([versionId, amenityId])
+  @@map("listing_amenities")
+}
+
+model ModerationLog {
+  id          BigInt             @id @default(autoincrement())
+  versionId   BigInt             @map("version_id")
+  moderatorId String             @map("moderator_id") @db.Uuid
+  decision    ModerationDecision
+  reason      String?
+  decidedAt   DateTime           @default(now()) @map("decided_at") @db.Timestamptz(6)
+  version     ListingVersion     @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  moderator   User               @relation(fields: [moderatorId], references: [id], onDelete: Restrict)
+
+  @@map("moderation_logs")
 }
