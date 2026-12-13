@@ -105,6 +105,7 @@ export class ViolationsService {
     const withVersion = { versions: { some: {} } };
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.listing.findMany({ where: withVersion, ...pagination(query), orderBy, include: {
+        owner: { select: { lockedAt: true } },
         versions: { orderBy: { versionNo: 'desc' }, take: 1, include: { area: true, images: { orderBy: { position: 'asc' } } } },
       } }),
       this.prisma.listing.count({ where: withVersion }),
@@ -114,6 +115,7 @@ export class ViolationsService {
       return {
         id: row.id.toString(), ownerId: row.ownerId, title: version.title, status: version.status,
         hidden: row.hidden, available: row.available, version: version.versionNo, description: version.description,
+        public: !row.hidden && row.available && version.status === 'approved' && row.owner.lockedAt === null,
         area: { id: version.area.id.toString(), code: version.area.code, name: version.area.name },
         monthlyRentVnd: version.monthlyRentVnd.toString(), sizeM2: version.sizeM2.toString(), address: version.address,
         latitude: version.latitude?.toString() ?? null, longitude: version.longitude?.toString() ?? null,

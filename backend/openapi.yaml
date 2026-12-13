@@ -585,7 +585,7 @@ paths:
           description: Thành công
           content:
             application/json:
-              schema: {"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"ownerId":{"type":"string"},"title":{"type":"string"},"status":{"type":"string"},"hidden":{"type":"boolean"},"available":{"type":"boolean"}},"required":["id","ownerId","title","status","hidden","available"]}},"page":{"type":"integer"},"pageSize":{"type":"integer"},"total":{"type":"integer"}},"required":["items","page","pageSize","total"]}
+              schema: {"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"ownerId":{"type":"string"},"title":{"type":"string"},"status":{"type":"string"},"hidden":{"type":"boolean"},"available":{"type":"boolean"},"public":{"type":"boolean"}},"required":["id","ownerId","title","status","hidden","available","public"]}},"page":{"type":"integer"},"pageSize":{"type":"integer"},"total":{"type":"integer"}},"required":["items","page","pageSize","total"]}
         "400":
           description: Dữ liệu không hợp lệ
         "401":

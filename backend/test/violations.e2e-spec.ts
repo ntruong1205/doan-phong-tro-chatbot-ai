@@ -23,6 +23,11 @@ describe('KAN-12 account moderation', () => {
     await api.put('/api/v1/listings/' + restored + '/favorite').set(auth('student')).expect(404);
     const during = await api.get('/api/v1/listings').query({ areaId }).expect(200);
     expect(during.body.map((item: { id: string }) => item.id)).toEqual([other]);
+    const adminDuring = await api.get('/api/v1/admin/listings').set(auth('admin')).expect(200);
+    expect(adminDuring.body.items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: restored, hidden: false, public: false }),
+      expect.objectContaining({ id: other, hidden: false, public: true }),
+    ]));
 
     await api.post('/api/v1/admin/listings/' + hidden + '/hide').set(auth('admin')).send({ reason: 'Tin vi phạm mẫu' }).expect(201);
     await api.post(lock + '/unlock').set(auth('admin')).send({ reason: 'Đã xác minh mẫu' }).expect(201);
@@ -31,6 +36,11 @@ describe('KAN-12 account moderation', () => {
     await api.get('/api/v1/me').set('Authorization', 'Bearer ' + login.body.accessToken).expect(200);
     await api.get('/api/v1/listings/' + restored).expect(200);
     await api.get('/api/v1/listings/' + hidden).expect(404);
+    const adminAfter = await api.get('/api/v1/admin/listings').set(auth('admin')).expect(200);
+    expect(adminAfter.body.items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: restored, hidden: false, public: true }),
+      expect.objectContaining({ id: hidden, hidden: true, public: false }),
+    ]));
     const audit = await pool.query(
       'SELECT action, reason, actor_id, occurred_at FROM handling_logs WHERE actor_id=$1 ORDER BY id', [users.admin.id],
     );
