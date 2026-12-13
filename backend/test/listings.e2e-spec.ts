@@ -62,6 +62,10 @@ describe('Listing management and moderation', () => {
     await app.post('/api/v1/listings/moderation/' + version.rows[0].id + '/approve').set(auth('admin')).expect(201);
     const filtered = await app.get(`/api/v1/listings?areaId=${areaId}&minRent=2500000&maxRent=2500000&amenityIds=${amenityId}`).expect(200);
     expect(filtered.body.map((item: { id: string }) => item.id)).toContain(listing.body.id);
+    await app.get('/api/v1/listings?bounds=1,2,3').expect(400);
+    await app.get('/api/v1/listings?bounds=0,0,1,1').expect(200, []);
+    const search = await app.get('/api/v1/listings').query({ q: 'mẫu', bounds: '106,10,107,11', minSize: 20, pageSize: 1 }).expect(200);
+    expect(search.body[0].id).toBe(listing.body.id);
     const publicListing = await app.get('/api/v1/listings/' + listing.body.id).expect(200);
     expect(publicListing.body.contact).toBeUndefined();
     await app.patch('/api/v1/listings/' + listing.body.id).set(auth('owner-a')).send({ monthlyRentVnd: 2600000 }).expect(200);

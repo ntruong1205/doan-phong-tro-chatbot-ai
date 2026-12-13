@@ -95,6 +95,14 @@ paths:
       operationId: listPublicListings
       summary: Tìm tin mới nhất được duyệt và đang công khai
       parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 150 } }
+        - { name: sort, in: query, schema: { type: string, enum: [price_asc, price_desc, newest] } }
+        - { name: roomType, in: query, schema: { type: string, enum: [room, studio, apartment, shared] } }
+        - { name: bounds, in: query, description: "west,south,east,north", schema: { type: string } }
+        - { name: minSize, in: query, schema: { type: number } }
+        - { name: maxSize, in: query, schema: { type: number } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
         - { name: areaId, in: query, schema: { type: string, pattern: '^\d+$' } }
         - { name: minRent, in: query, description: "Tên tham số cũ; dùng minPrice thay thế, không gửi đồng thời", schema: { type: string, pattern: '^\d+$' } }
         - { name: maxRent, in: query, description: "Tên tham số cũ; dùng maxPrice thay thế, không gửi đồng thời", schema: { type: string, pattern: '^\d+$' } }
@@ -721,6 +729,17 @@ paths:
           content:
             image/webp:
               schema: { type: string, format: binary }
+  /areas:
+    get: {"summary":"Khu vực","security":[],"parameters":[],"responses":{"200":{"description":"Khu vực","content":{"application/json":{"schema":{"type":"array","items":{"type":"object"}}}}}}}
+  /amenities:
+    get: {"summary":"Tiện ích","security":[],"parameters":[],"responses":{"200":{"description":"Tiện ích","content":{"application/json":{"schema":{"type":"array","items":{"type":"object"}}}}}}}
+  /contacts/mine:
+    get: {"summary":"Lịch sử xem liên hệ","security":[{"bearerAuth":[]}],"parameters":[],"responses":{"200":{"description":"Lịch sử xem liên hệ","content":{"application/json":{"schema":{"type":"array","items":{"type":"object"}}}}}}}
+  /favorites:
+    get: {"summary":"Tin đã lưu","security":[{"bearerAuth":[]}],"parameters":[],"responses":{"200":{"description":"Tin đã lưu","content":{"application/json":{"schema":{"type":"array","items":{"type":"object"}}}}}}}
+  /favorites/{listingId}:
+    post: {"summary":"Lưu tin","security":[{"bearerAuth":[]}],"parameters":[{"in":"path","name":"listingId","required":true,"schema":{"type":"string"}}],"responses":{"201":{"description":"Lưu tin","content":{"application/json":{"schema":{"type":"object"}}}}}}
+    delete: {"summary":"Bỏ lưu","security":[{"bearerAuth":[]}],"parameters":[{"in":"path","name":"listingId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Bỏ lưu","content":{"application/json":{"schema":{"type":"object"}}}}}}
 components:
   securitySchemes:
     bearerAuth:

@@ -4,5 +4,5 @@ import { ListingDiscoveryController, ListingsController } from './listings.contr
 import { ListingsService } from './listings.service';
 import { PrismaService } from '../database/prisma.service';
 
-@Module({ controllers: [MediaController, ListingsController, ListingDiscoveryController], providers: [ListingsService, PrismaService] })
+@Module({ exports: [ListingsService], controllers: [MediaController, ListingsController, ListingDiscoveryController], providers: [ListingsService, PrismaService] })
 export class ListingsModule {}

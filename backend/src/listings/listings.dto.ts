@@ -1,4 +1,6 @@
+export const roomTypes = ['room', 'studio', 'apartment', 'shared'];
 export interface ListingInput {
+  roomType?: string;
   areaId?: number;
   title?: string;
   description?: string;
@@ -15,6 +17,7 @@ export interface ListingInput {
 export interface ModerationInput { reason?: string; }
 
 export function assertListingInput(input: ListingInput, creating = false): void {
+  if (input.roomType !== undefined && !roomTypes.includes(input.roomType)) throw new Error('INVALID_ROOM_TYPE');
   const required = ['areaId', 'title', 'description', 'monthlyRentVnd', 'sizeM2', 'address', 'contact'];
   if (creating && required.some((key) => input[key as keyof ListingInput] === undefined)) {
     throw new Error('MISSING_REQUIRED_FIELDS');

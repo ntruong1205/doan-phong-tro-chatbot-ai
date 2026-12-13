@@ -8,7 +8,7 @@ import { ApiError } from '../http/api-error';
 import type { ListingInput, ModerationInput } from './listings.dto';
 import { ListingsService } from './listings.service';
 
-const listingFields = ['areaId','title','description','monthlyRentVnd','sizeM2','address','latitude','longitude','contact','imageKeys','amenityIds'];
+const listingFields = ['roomType','areaId','title','description','monthlyRentVnd','sizeM2','address','latitude','longitude','contact','imageKeys','amenityIds'];
 function objectBody(body: unknown, fields: string[]): Record<string, unknown> {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new ApiError(400, 'VALIDATION_ERROR', 'Dữ liệu gửi lên không hợp lệ.');
   const extra = Object.keys(body).filter((key) => !fields.includes(key));
@@ -27,7 +27,7 @@ export class ListingsController {
 
   @Public()
   @Get()
-  list(@Query() query: { areaId?: string | string[]; minRent?: string | string[]; maxRent?: string | string[]; minPrice?: string | string[]; maxPrice?: string | string[]; amenityIds?: string | string[] }) {
+  list(@Query() query: Record<string, string | string[] | undefined>) {
     return this.listings.publicList(query);
   }
 
@@ -96,8 +96,26 @@ export class ListingsController {
 export class ListingDiscoveryController {
   constructor(private readonly listings: ListingsService) {}
 
+  @Public()
+  @Get('areas')
+  areas() { return this.listings.catalog('area'); }
+
+  @Public()
+  @Get('amenities')
+  amenities() { return this.listings.catalog('amenity'); }
+
   @Roles(Role.Student)
-  @Get('me/favorites')
+  @Get('contacts/mine')
+  contacts(@CurrentUser() user: AuthenticatedUser) { return this.listings.contacts(user.id); }
+
+  @Roles(Role.Student)
+  @Post('favorites/:id')
+  favorite(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.listings.saveFavorite(user.id, idValue(id));
+  }
+
+  @Roles(Role.Student)
+  @Get(['me/favorites', 'favorites'])
   favorites(@CurrentUser() user: AuthenticatedUser) { return this.listings.favorites(user.id); }
 
   @Roles(Role.Student)
@@ -105,12 +123,12 @@ export class ListingDiscoveryController {
   saveFavorite(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) { return this.listings.saveFavorite(user.id, idValue(id)); }
 
   @Roles(Role.Student)
-  @Delete('listings/:id/favorite')
+  @Delete(['listings/:id/favorite', 'favorites/:id'])
   removeFavorite(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) { return this.listings.removeFavorite(user.id, idValue(id)); }
 
   @Roles(Role.Student)
   @Get('listings/:id/contact')
-  contact(@Param('id') id: string) { return this.listings.contact(idValue(id)); }
+  contact(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) { return this.listings.contact(idValue(id), user.id); }
 
   @Roles(Role.Student)
   @Post('listings/:id/contact-requests')

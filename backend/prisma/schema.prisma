@@ -17,6 +17,7 @@ enum Role {
 }
 
 model User {
+  contactLogs ContactLog[]
   displayName String? @map("display_name") @db.VarChar(80)
   id           String   @id @default(uuid()) @map("ma_nguoidung") @db.Uuid
   email        String   @unique
@@ -71,7 +72,19 @@ model Amenity {
   @@map("amenities")
 }
 
+model ContactLog {
+  id BigInt @id @default(autoincrement())
+  studentId String @map("student_id") @db.Uuid
+  listingId BigInt @map("listing_id")
+  viewedAt DateTime @default(now()) @map("viewed_at") @db.Timestamptz(6)
+  student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  @@index([studentId, viewedAt(sort: Desc)], map: "contact_logs_student_idx")
+  @@map("contact_logs")
+}
+
 model Listing {
+  contactLogs ContactLog[]
   adminHidden Boolean @default(false) @map("admin_hidden")
   id        BigInt           @id @default(autoincrement())
   ownerId   String           @map("owner_id") @db.Uuid
@@ -91,6 +104,7 @@ model Listing {
 }
 
 model ListingVersion {
+  roomType String? @map("room_type")
   id               BigInt           @id @default(autoincrement())
   listingId        BigInt           @map("listing_id")
   versionNo        Int              @map("version_no")

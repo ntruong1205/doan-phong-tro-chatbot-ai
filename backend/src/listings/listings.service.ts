@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { ApiError } from '../http/api-error';
 import { PrismaService } from '../database/prisma.service';
 import { decryptContact, encryptContact } from './contact-crypto';
-import { assertListingInput, ListingInput } from './listings.dto';
+import { assertListingInput, ListingInput, roomTypes } from './listings.dto';
 import { ListingStatus, Prisma } from '../generated/prisma/client';
 
 type ListingSummary = Pick<Prisma.ListingGetPayload<object>, 'id' | 'ownerId' | 'hidden' | 'available'>;
@@ -28,7 +28,7 @@ export class ListingsService {
 
   private async createVersion(tx: Prisma.TransactionClient, listingId: bigint, versionNo: number, data: Record<string, unknown>, status: ListingStatus) {
     const version = await tx.listingVersion.create({ data: {
-      listingId, versionNo, areaId: BigInt(data.areaId as number), title: data.title as string,
+      listingId, versionNo, roomType: data.roomType as string | undefined, areaId: BigInt(data.areaId as number), title: data.title as string,
       description: data.description as string, monthlyRentVnd: BigInt(data.monthlyRentVnd as number),
       sizeM2: new Prisma.Decimal(data.sizeM2 as number), address: data.address as string,
       latitude: data.latitude == null ? null : new Prisma.Decimal(data.latitude as number),
@@ -68,7 +68,7 @@ export class ListingsService {
         const current = listing.versions[0];
         if (!current) throw new ApiError(409, 'LISTING_VERSION_MISSING', 'Tin đăng chưa có phiên bản.');
         const data: Record<string, unknown> = {
-          areaId: input.areaId ?? Number(current.areaId), title: input.title ?? current.title,
+          roomType: input.roomType ?? current.roomType, areaId: input.areaId ?? Number(current.areaId), title: input.title ?? current.title,
           description: input.description ?? current.description, monthlyRentVnd: input.monthlyRentVnd ?? Number(current.monthlyRentVnd),
           sizeM2: input.sizeM2 ?? Number(current.sizeM2), address: input.address ?? current.address,
           latitude: input.latitude === undefined ? (current.latitude === null ? null : Number(current.latitude)) : input.latitude,
@@ -84,7 +84,7 @@ export class ListingsService {
           return { id: id, version: version.versionNo, status: version.status, public: false };
         }
         await tx.listingVersion.update({ where: { id: current.id }, data: {
-          areaId: BigInt(data.areaId as number), title: data.title as string, description: data.description as string,
+          roomType: input.roomType, areaId: BigInt(data.areaId as number), title: data.title as string, description: data.description as string,
           monthlyRentVnd: BigInt(data.monthlyRentVnd as number), sizeM2: new Prisma.Decimal(data.sizeM2 as number),
           address: data.address as string, latitude: data.latitude == null ? null : new Prisma.Decimal(data.latitude as number),
           longitude: data.longitude == null ? null : new Prisma.Decimal(data.longitude as number), contactEncrypted: data.contactEncrypted as string,
@@ -122,7 +122,13 @@ export class ListingsService {
     return { id, hidden: true };
   }
 
-  async publicList(query: { areaId?: string | string[]; minRent?: string | string[]; maxRent?: string | string[]; minPrice?: string | string[]; maxPrice?: string | string[]; amenityIds?: string | string[] }) {
+  async catalog(kind: 'area' | 'amenity') {
+    const orderBy = { name: 'asc' as const };
+    const rows = kind === 'area' ? await this.prisma.area.findMany({ orderBy }) : await this.prisma.amenity.findMany({ orderBy });
+    return rows.map(row => ({ ...row, id: String(row.id) }));
+  }
+
+  async publicList(query: Record<string, string | string[] | undefined>) {
     const one = (value?: string | string[]) => {
       if (Array.isArray(value)) {
         if (value.length !== 1) throw new ApiError(400, 'INVALID_FILTER', 'Bộ lọc không hợp lệ.');
@@ -150,7 +156,34 @@ export class ListingsService {
     const rawAmenities = query.amenityIds === undefined ? [] : Array.isArray(query.amenityIds) ? query.amenityIds : [query.amenityIds];
     const amenities = [...new Set(rawAmenities.flatMap((item) => item.split(',')))].map((id) => parse(id));
     if (amenities.some((id) => id === null)) throw new ApiError(400, 'INVALID_FILTER', 'Bộ lọc tiện ích không hợp lệ.');
-    const rows = await this.prisma.$queryRaw<Array<{ listing_id: bigint }>>`SELECT listing_id FROM search_rooms(${areaId}, ${minPrice}, ${maxPrice}, ${amenities as bigint[]})`;
+    const invalid = (): never => { throw new ApiError(400, 'INVALID_FILTER', 'Bộ lọc không hợp lệ.'); };
+    const q = one(query.q)?.trim() ?? '';
+    const type = one(query.roomType);
+    const sort = one(query.sort) ?? 'price_asc';
+    const page = Number(parse(one(query.page)) ?? 1);
+    const limit = Number(parse(one(query.pageSize)) ?? 25);
+    if (page > 100000 || limit > 100 || q.length > 150 || (type !== undefined && !roomTypes.includes(type))) invalid();
+    const order = sort === 'newest' ? Prisma.sql`r.listing_id DESC`
+      : sort === 'price_desc' ? Prisma.sql`r.monthly_rent_vnd DESC, r.listing_id`
+      : sort === 'price_asc' ? Prisma.sql`r.monthly_rent_vnd, r.listing_id` : invalid();
+    const numeric = (value: string) => /^-?\d+(\.\d+)?$/.test(value) && Number.isFinite(+value) ? +value : invalid();
+    const min = numeric(one(query.minSize) ?? '0');
+    const max = numeric(one(query.maxSize) ?? '100000000');
+    if (min < 0 || max < min) invalid();
+    const bounds = one(query.bounds)?.split(',').map(numeric);
+    let map = Prisma.empty;
+    if (bounds) {
+      const [west, south, east, north] = bounds;
+      if (bounds.length !== 4 || west < -180 || east > 180 || south < -90 || north > 90 || west > east || south > north) invalid();
+      map = Prisma.sql`AND r.longitude BETWEEN ${west} AND ${east} AND r.latitude BETWEEN ${south} AND ${north}`;
+    }
+    const rows = await this.prisma.$queryRaw<Array<{ listing_id: bigint }>>`
+      SELECT r.listing_id FROM search_rooms(${areaId}, ${minPrice}, ${maxPrice}, ${amenities as bigint[]}) r
+      JOIN listing_versions v ON v.id=r.version_id JOIN areas a ON a.id=v.area_id
+      WHERE r.size_m2 BETWEEN ${min} AND ${max}
+        AND strpos(lower(concat_ws(' ', v.title,v.description,v.address,a.name)),lower(${q}::text)) > 0
+        ${type ? Prisma.sql`AND v.room_type=${type}` : Prisma.empty} ${map}
+      ORDER BY ${order} LIMIT ${limit} OFFSET ${(page - 1) * limit}`;
     const results = await Promise.all(rows.map(async ({ listing_id }) => {
       try {
         return await this.publicDetail(listing_id.toString());
@@ -208,13 +241,20 @@ export class ListingsService {
     return result;
   }
 
-  async contact(id: string) {
+  async contacts(studentId: string) {
+    const rows = await this.prisma.contactLog.findMany({ where: { studentId }, orderBy: { viewedAt: 'desc' } });
+    return rows.map(row => ({ listingId: String(row.listingId), viewedAt: row.viewedAt }));
+  }
+
+  async contact(id: string, studentId: string) {
     try {
       const [row] = await this.prisma.$queryRaw<Array<{ contact_encrypted: string }>>`
         SELECT v.contact_encrypted FROM search_rooms() visible
         JOIN listing_versions v ON v.id=visible.version_id WHERE visible.listing_id=${BigInt(id)}`;
       if (!row) throw new ApiError(404, 'LISTING_NOT_FOUND', 'Không tìm thấy tin đăng.');
-      return { contact: decryptContact(row.contact_encrypted) };
+      const contact = decryptContact(row.contact_encrypted);
+      await this.prisma.contactLog.create({ data: { studentId, listingId: BigInt(id) } });
+      return { contact };
     } catch (error) { this.fail(error); }
   }
 
@@ -310,7 +350,7 @@ export class ListingsService {
     return {
       id: listing.id.toString(), ownerId: includeContact ? listing.ownerId : undefined,
       version: version.versionNo, status: version.status, hidden: listing.hidden,
-      available: listing.available, title: version.title, description: version.description,
+      roomType: version.roomType, available: listing.available, title: version.title, description: version.description,
       area: { id: version.area.id.toString(), code: version.area.code, name: version.area.name },
       monthlyRentVnd: version.monthlyRentVnd.toString(), sizeM2: version.sizeM2.toString(), address: version.address,
       latitude: version.latitude?.toString() ?? null, longitude: version.longitude?.toString() ?? null,
