@@ -1,3 +1,4 @@
+import { useCatalogs } from '../hooks/useCatalogs'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertCircle, Inbox, RefreshCw, ServerOff } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
@@ -8,8 +9,6 @@ import { usePublicListings } from '../hooks/usePublicListings'
 import type { ListingSearchParams } from '../types/api'
 import {
   buildListingUrlSearchParams,
-  extractAvailableAmenities,
-  extractAvailableAreas,
   filterAndSortListings,
   parseListingCoordinates,
   parseListingSearchParams,
@@ -19,7 +18,7 @@ import type { MapBoundsBox, SizeFilterId } from '../utils/listingFilters'
 export function MapPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const filters = useMemo(() => parseListingSearchParams(searchParams), [searchParams])
-  const { items, state, reload } = usePublicListings(filters)
+
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [mobileView, setMobileView] = useState<'list' | 'map'>('map')
@@ -29,9 +28,10 @@ export function MapPage() {
 
   const listContainerRef = useRef<HTMLDivElement | null>(null)
 
-  const availableAreas = useMemo(() => extractAvailableAreas(items), [items])
-  const availableAmenities = useMemo(() => extractAvailableAmenities(items), [items])
-
+  const { availableAreas, availableAmenities } = useCatalogs()
+  const sizes = sizeFilter === 'under20' ? {maxSize:'19.99'} : sizeFilter === '20to30' ? {minSize:'20',maxSize:'30'} : sizeFilter === 'over30' ? {minSize:'30.01'} : {}
+  const bounds = boundsFilter ? [boundsFilter.west,boundsFilter.south,boundsFilter.east,boundsFilter.north].join(',') : undefined
+  const { items, state, reload } = usePublicListings({...filters, ...sizes, bounds, pageSize: '100'})
   const displayedItems = useMemo(
     () =>
       filterAndSortListings(items, {
@@ -42,7 +42,7 @@ export function MapPage() {
   )
 
   const hasActiveFilter = Boolean(
-    filters.areaId ||
+    filters.roomType || filters.areaId ||
       filters.minRent ||
       filters.maxRent ||
       filters.amenityIds ||
@@ -74,10 +74,6 @@ export function MapPage() {
   }
 
   const handleSearchBounds = (bounds: MapBoundsBox) => {
-    if (items.length === 0) {
-      setBoundsEmptyDataNotice(true)
-      return
-    }
     setBoundsEmptyDataNotice(false)
     setBoundsFilter(bounds)
   }

@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useCatalogs } from '../hooks/useCatalogs'
+import { useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { ExploreAreasSection } from '../features/home/ExploreAreasSection'
 import { FeaturedRoomsSection } from '../features/home/FeaturedRoomsSection'
@@ -10,37 +11,16 @@ import { RoomieAISection } from '../features/home/RoomieAISection'
 import { SearchBarSection } from '../features/home/SearchBarSection'
 import { usePublicListings } from '../hooks/usePublicListings'
 import type { PublicLayoutOutletContext } from '../layouts/PublicLayout'
-import type { AmenitySummary, AreaSummary, ListingSearchParams } from '../types/api'
+import type { ListingSearchParams } from '../types/api'
 
 export function HomePage() {
   const { openChatbot } = useOutletContext<PublicLayoutOutletContext>()
   const [filters, setFilters] = useState<ListingSearchParams>({})
   const { items, state, reload } = usePublicListings(filters)
 
-  const availableAreas = useMemo<AreaSummary[]>(() => {
-    const map = new Map<string, AreaSummary>()
-    for (const item of items) {
-      if (item.area && !map.has(item.area.id)) {
-        map.set(item.area.id, item.area)
-      }
-    }
-    return Array.from(map.values())
-  }, [items])
-
-  const availableAmenities = useMemo<AmenitySummary[]>(() => {
-    const map = new Map<string, AmenitySummary>()
-    for (const item of items) {
-      for (const amenity of item.amenities ?? []) {
-        if (!map.has(amenity.id)) {
-          map.set(amenity.id, amenity)
-        }
-      }
-    }
-    return Array.from(map.values())
-  }, [items])
-
+  const { availableAreas, availableAmenities } = useCatalogs()
   const hasActiveFilter = Boolean(
-    filters.areaId || filters.minRent || filters.maxRent || filters.amenityIds,
+    filters.roomType || filters.areaId || filters.minRent || filters.maxRent || filters.amenityIds,
   )
 
   const handleResetFilters = () => setFilters({})

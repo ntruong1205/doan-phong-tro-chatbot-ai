@@ -111,6 +111,14 @@ export interface ListingResult {
 }
 
 export interface ListingSearchParams {
+  roomType?: string
+  q?: string
+  bounds?: string
+  page?: string
+  pageSize?: string
+  minSize?: string
+  maxSize?: string
+  sort?: string
   areaId?: string
   minRent?: string
   maxRent?: string
