@@ -1,6 +1,27 @@
 import { kan12Fixture } from './kan12-fixture';
 import { classify, extract, fold } from '../src/chat/intent';
 
+beforeEach(() => {
+  delete process.env.GEMINI_API_KEY;
+  delete process.env.GROQ_API_KEY;
+});
+
+it('uses Gemini with generic keywords only and handles quota errors', async () => {
+  process.env.GEMINI_API_KEY = 'sample-only';
+  const mock = jest.spyOn(global, 'fetch').mockResolvedValueOnce(Response.json({
+    candidates: [{ content: { parts: [{ text: '{"roomType":"studio","rooms":[1]}' }] } }],
+  })).mockResolvedValueOnce(new Response(null, { status: 429 }));
+  try {
+    expect(await classify('tim studio sample@example.invalid')).toEqual({ roomType: 'studio' });
+    expect(mock.mock.calls[0][0]).toMatch(/^https:\/\/generativelanguage\.googleapis\.com\/.*:generateContent$/);
+    expect(mock.mock.calls[0][1]?.body).not.toContain('example.invalid');
+    expect(await classify('tim phong')).toEqual({});
+  } finally {
+    mock.mockRestore();
+    delete process.env.GEMINI_API_KEY;
+  }
+});
+
 it('extracts Vietnamese rental filters and ignores untrusted model fields', async () => {
   expect(extract(fold('Studio dưới 3,5 triệu, 20m²'), [], []))
     .toMatchObject({ maxRent: '3499999', minSize: '20', roomType: 'studio' });

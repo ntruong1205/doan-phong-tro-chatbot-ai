@@ -1,27 +1,54 @@
+import { readFileSync } from 'node:fs';
+import { parse } from 'dotenv';
+
+function geminiKey() {
+  if (process.env.NODE_ENV === 'test' || process.env.NODE_ENV === 'production') {
+    return process.env.GEMINI_API_KEY?.trim();
+  }
+  try {
+    return (parse(readFileSync('.env')).GEMINI_API_KEY ?? process.env.GEMINI_API_KEY)?.trim();
+  } catch {
+    return process.env.GEMINI_API_KEY?.trim();
+  }
+}
+
 export function fold(value: string) {
   return value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('đ', 'd').trim();
 }
 
 // Only allow generic rental vocabulary to leave the server.
 export async function classify(text: string) {
-  const key = process.env.GROQ_API_KEY;
+  const gemini = geminiKey();
+  const key = gemini || process.env.GROQ_API_KEY;
   const terms = text.match(/\b(?:phong|tro|tim|nha|re|nhat|moi|gia|cao|thap|studio|chung cu|can ho|o ghep|tiet kiem|vua dang|binh dan|cao cap|uu tien|giam dan|tang dan)\b/g);
   if (!key || !terms) return {};
   try {
-    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    const instruction = 'Classify Vietnamese rental keywords. JSON only. Optional sort: price_asc, price_desc, newest. Optional roomType: studio, shared, apartment. Omit uncertain fields.';
+    const keywords = terms.slice(0, 30).join(' ');
+    const model = encodeURIComponent(process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite');
+    const res = gemini ? await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+      method: 'POST', signal: AbortSignal.timeout(5000), redirect: 'error',
+      headers: { 'x-goog-api-key': gemini, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: instruction }] },
+        contents: [{ role: 'user', parts: [{ text: keywords }] }],
+        generationConfig: { temperature: 0, responseMimeType: 'application/json', maxOutputTokens: 512 },
+      }),
+    }) : await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST', signal: AbortSignal.timeout(5000),
       headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile',
         temperature: 0, max_tokens: 80, response_format: { type: 'json_object' },
         messages: [
-          { role: 'system', content: 'Classify Vietnamese rental keywords. JSON only. Optional sort: price_asc, price_desc, newest. Optional roomType: studio, shared, apartment. Omit uncertain fields.' },
-          { role: 'user', content: terms.slice(0, 30).join(' ') },
+          { role: 'system', content: instruction },
+          { role: 'user', content: keywords },
         ],
       }),
     });
     if (!res.ok) return {};
-    const parsed = JSON.parse((await res.json()).choices[0].message.content);
+    const result = await res.json();
+    const parsed = JSON.parse(gemini ? result.candidates[0].content.parts[0].text : result.choices[0].message.content);
     const filters: Record<string, string> = {};
     if (['studio', 'shared', 'apartment'].includes(parsed.roomType)) filters.roomType = parsed.roomType;
     if (['price_asc', 'price_desc', 'newest'].includes(parsed.sort)) filters.sort = parsed.sort;
