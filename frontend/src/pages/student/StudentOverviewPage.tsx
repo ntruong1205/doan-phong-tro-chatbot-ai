@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { PortalContentCard, PortalPageHeader } from '../../components/student/PortalPrimitives'
+import { usePortalRows } from '../../hooks/usePortalRows'
 import { useAuth } from '../../hooks/useAuth'
 import { resolvePortalBasePath } from '../../utils/portalPaths'
 
@@ -18,6 +19,8 @@ const GUIDE_STEPS = [
 ]
 
 export function StudentOverviewPage() {
+  const favorites = usePortalRows<{title: string}>('/favorites')
+  const contacts = usePortalRows<{listingId: string}>('/contacts/mine')
   const { email } = useAuth()
   const location = useLocation()
   const savedPath = `${resolvePortalBasePath(location.pathname, 'student')}/saved`
@@ -101,10 +104,10 @@ export function StudentOverviewPage() {
             </span>
             <div>
               <p className="text-[14.5px] font-semibold leading-[1.4] text-[#0F172A]">
-                Chưa có hoạt động gần đây
+                {favorites.rows[0]?.title ?? 'Hoạt động của bạn'}
               </p>
               <p className="mt-1 text-[14px] leading-[1.6] text-[#64748B]">
-                Các phòng bạn lưu hoặc liên hệ với chủ trọ sẽ được ghi nhận tại đây.
+                {favorites.loadState === 'ready' && contacts.loadState === 'ready' ? `${favorites.rows.length} phòng đã lưu · ${contacts.rows.length} lượt xem liên hệ` : 'Chưa có số liệu'}
               </p>
             </div>
           </div>

@@ -5,7 +5,7 @@ export type ChatRole = 'user' | 'assistant'
 export type ChatMessageStatus = 'sent' | 'pending' | 'error' | 'unavailable'
 
 export interface ChatActionIntent {
-  type: 'save_listing' | 'contact_landlord' | 'report_violation'
+  type: 'favorite' | 'report'
   listingId?: string
   listingTitle?: string
 }
@@ -34,7 +34,7 @@ export interface ChatSendRequest {
 }
 
 export interface ChatSendResponse {
-  conversationId: string
+  conversationId: string | null
   reply: string
   rooms?: Listing[]
   searchFilters?: ListingSearchParams

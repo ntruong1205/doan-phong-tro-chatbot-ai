@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useSaveRoom } from '../../hooks/useSaveRoom'
 import { ArrowUpRight, BedDouble, Heart, MapPin, Maximize2, ShieldCheck } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { Listing } from '../../types/api'
@@ -9,7 +9,7 @@ interface RoomCardProps {
 }
 
 export function RoomCard({ listing }: RoomCardProps) {
-  const [favoriteHint, setFavoriteHint] = useState(false)
+  const { favoriteHint, save } = useSaveRoom(listing.id)
   const imageUrl = resolveRenderableImageUrl(listing.images[0])
   const areaName = listing.area?.name || listing.address
 
@@ -37,7 +37,7 @@ export function RoomCard({ listing }: RoomCardProps) {
 
         <button
           type="button"
-          onClick={() => setFavoriteHint((prev) => !prev)}
+          onClick={() => void save()}
           title="Lưu phòng yêu thích"
           aria-label="Lưu phòng yêu thích"
           className="absolute right-3.5 top-3.5 inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-[#334155] transition-colors hover:text-[#2457D6]"
@@ -82,7 +82,7 @@ export function RoomCard({ listing }: RoomCardProps) {
 
         {favoriteHint ? (
           <p className="mt-3 rounded-[8px] bg-[#EFF6FF] px-3 py-2 text-[12px] text-[#1E40AF]">
-            Tính năng lưu phòng đang được hoàn thiện và sẽ sớm ra mắt.
+            {favoriteHint}
           </p>
         ) : null}
 

@@ -7,6 +7,7 @@ interface ViolationReportModalProps {
   targetType: 'listing' | 'review'
   targetTitle: string
   onClose: () => void
+  onSubmit?: (reason: string) => Promise<void>
 }
 
 const REPORT_REASONS = [
@@ -22,12 +23,14 @@ export function ViolationReportModal({
   targetType,
   targetTitle,
   onClose,
+  onSubmit,
 }: ViolationReportModalProps) {
   const [reason, setReason] = useState<string>('')
   const [details, setDetails] = useState('')
   const [fieldError, setFieldError] = useState<string | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [unavailableNotice, setUnavailableNotice] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
 
   if (!open) return null
 
@@ -48,9 +51,22 @@ export function ViolationReportModal({
     setConfirmOpen(true)
   }
 
-  const handleConfirmSubmit = () => {
+  const handleConfirmSubmit = async () => {
     setConfirmOpen(false)
-    setUnavailableNotice(true)
+    if (!onSubmit) {
+      setUnavailableNotice(true)
+      return
+    }
+    setSubmitting(true)
+    try {
+      await onSubmit(`${reason} · ${details.trim()}`)
+      setReason('')
+      setDetails('')
+    } catch (error) {
+      setFieldError(error instanceof Error ? error.message : 'Chưa thể gửi báo cáo.')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -126,6 +142,7 @@ export function ViolationReportModal({
                 id="report-details"
                 rows={3}
                 value={details}
+                maxLength={1900}
                 onChange={(event) => {
                   setDetails(event.target.value)
                   if (fieldError) setFieldError(null)
@@ -161,6 +178,7 @@ export function ViolationReportModal({
               </button>
               <button
                 type="submit"
+                disabled={submitting}
                 className="inline-flex h-10 items-center rounded-[10px] bg-[#B91C1C] px-5 text-[13.5px] font-semibold text-white hover:bg-[#991B1B]"
               >
                 Gửi báo cáo
@@ -173,7 +191,7 @@ export function ViolationReportModal({
       <ConfirmDialog
         open={confirmOpen}
         title="Xác nhận gửi báo cáo vi phạm?"
-        description="Báo cáo của bạn sẽ được chuyển tới bộ phận quản trị để xem xét tính xác thực của tin đăng."
+        description="Báo cáo của bạn sẽ được chuyển tới bộ phận quản trị để xem xét nội dung bị báo cáo."
         confirmLabel="Xác nhận gửi"
         tone="danger"
         onConfirm={handleConfirmSubmit}

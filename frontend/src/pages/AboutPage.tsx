@@ -83,7 +83,7 @@ const TECH_PILLARS = [
   {
     id: 'ai',
     title: 'Roomie AI',
-    badge: 'Đang hoàn thiện',
+    badge: 'Tìm phòng bằng tiếng Việt',
     description:
       'Hỗ trợ diễn đạt nhu cầu tìm phòng bằng tiếng Việt tự nhiên về khu vực, ngân sách và tiện ích mong muốn.',
     Icon: null,
@@ -402,7 +402,7 @@ export function AboutPage() {
                 Tìm đúng phòng nhanh hơn với công cụ đồng bộ
               </h2>
               <p className="mt-3 text-[15px] leading-relaxed text-[#CBD5E1]">
-                Từ tìm kiếm bằng bộ lọc, đối chiếu trên bản đồ đến trợ lý Roomie AI đang được hoàn thiện — tất cả hướng tới sự chính xác và tiết kiệm thời gian.
+                Từ tìm kiếm bằng bộ lọc, đối chiếu trên bản đồ đến trợ lý Roomie AI — tất cả hướng tới sự chính xác và tiết kiệm thời gian.
               </p>
             </div>
 

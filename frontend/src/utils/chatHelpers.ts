@@ -13,15 +13,15 @@ export const ROOMIE_AI_SUGGESTED_PROMPTS: readonly SuggestedPromptItem[] = [
   },
   {
     category: 'Vị trí',
-    text: 'Gần ĐH Bách Khoa Quận 10',
+    text: 'Phòng ở Cầu Giấy',
   },
   {
     category: 'Tiện ích',
-    text: 'Có máy lạnh và chỗ để xe',
+    text: 'Có điều hòa và chỗ để xe',
   },
   {
-    category: 'Kinh nghiệm',
-    text: 'Lưu ý hợp đồng & tiền cọc',
+    category: 'Loại phòng',
+    text: 'Studio từ 20 m²',
   },
 ]
 

@@ -12,7 +12,9 @@ import {
   Search,
   X,
 } from 'lucide-react'
-import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet'
+import { mapError } from './mapConfig'
+import { RoomieTiles } from './RoomieTiles'
+import { MapContainer, Marker, Popup, useMap, useMapEvents } from 'react-leaflet'
 import { Link } from 'react-router-dom'
 import type { Listing } from '../../types/api'
 import { formatRentVnd, formatSizeM2 } from '../../utils/format'
@@ -449,7 +451,7 @@ export function RoomMap({
       className={
         isFullscreen
           ? 'fixed inset-0 z-50 overflow-hidden bg-[#E2E8F0]'
-          : `relative w-full overflow-hidden rounded-[18px] bg-[#E2E8F0] ${heightClass}`
+          : `relative isolate w-full overflow-hidden rounded-[18px] bg-[#E2E8F0] ${heightClass}`
       }
     >
       <MapContainer
@@ -459,13 +461,7 @@ export function RoomMap({
         scrollWheelZoom
         className="roomie-leaflet-container h-full w-full"
       >
-        <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          eventHandlers={{
-            tileerror: () => setTileError(true),
-          }}
-        />
+        <RoomieTiles onError={setTileError} />
 
         <MapInnerLayer
           markers={markers}
@@ -599,7 +595,7 @@ export function RoomMap({
       {tileError ? (
         <div className="pointer-events-none absolute left-4 top-16 z-[400] flex items-center gap-2 rounded-[10px] bg-[#FEF3C7] px-3.5 py-2 text-[12.5px] text-[#92400E] shadow-sm">
           <AlertCircle className="h-4 w-4 shrink-0" />
-          <span>Không thể tải lớp nền bản đồ. Vui lòng kiểm tra kết nối mạng.</span>
+          <span>{mapError}</span>
         </div>
       ) : null}
     </div>

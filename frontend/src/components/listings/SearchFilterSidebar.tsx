@@ -18,7 +18,6 @@ interface SearchFilterSidebarProps {
   onResetAll: () => void
 }
 
-const ROOM_TYPE_OPTIONS = ['Phòng trọ', 'Studio', 'Căn hộ mini', 'Ở ghép'] as const
 
 const MAX_SLIDER_RENT = 10_000_000
 const RENT_STEP = 500_000
@@ -276,19 +275,7 @@ export function SearchFilterSidebar({
       </CollapsibleGroup>
 
       <CollapsibleGroup title="Loại phòng" defaultOpen>
-        <div className="space-y-2 opacity-60">
-          {ROOM_TYPE_OPTIONS.map((type) => (
-            <label key={type} className="flex cursor-not-allowed items-center gap-2.5 text-[13.5px] text-[#475569]">
-              <input
-                type="checkbox"
-                disabled
-                className="h-4 w-4 rounded border-[#CBD5E1] text-[#2457D6]"
-              />
-              <span>{type}</span>
-            </label>
-          ))}
-        </div>
-        <p className="mt-2 text-[12px] text-[#64748B]">Bộ lọc loại phòng tạm thời chưa khả dụng.</p>
+        <select aria-label="Loại phòng" className="w-full rounded-xl border border-slate-200 bg-white p-2 text-sm" value={filters.roomType ?? ''} onChange={e => onChangeApiFilters({...filters, roomType: e.target.value || undefined})}><option value="">Tất cả loại phòng</option><option value="room">Phòng trọ</option><option value="studio">Studio</option><option value="apartment">Căn hộ mini</option><option value="shared">Ở ghép</option></select>
       </CollapsibleGroup>
 
       <CollapsibleGroup title="Tiện ích" defaultOpen={hasAmenities}>

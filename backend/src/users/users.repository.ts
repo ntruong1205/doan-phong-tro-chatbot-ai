@@ -25,14 +25,32 @@ export class UsersRepository {
     }
   }
 
-  findByEmail(email: string): Promise<(AuthenticatedUser & { passwordHash: string }) | null> {
-    return this.database.user.findUnique({
-      where: { email },
-      select: { ...identityFields, passwordHash: true },
+  updateProfile(id: string, displayName: string) {
+    return this.database.user.update({ where: { id }, data: { displayName },
+      select: { ...identityFields, displayName: true } });
+  }
+
+  credential(id: string) {
+    return this.database.user.findUnique({ where: { id }, select: { passwordHash: true } });
+  }
+
+  replacePassword(id: string, oldHash: string, passwordHash: string) {
+    return this.database.user.updateMany({
+      where: { id, passwordHash: oldHash, lockedAt: null },
+      data: { passwordHash, sessionVersion: { increment: 1 } },
     });
   }
 
-  findIdentityById(id: string): Promise<AuthenticatedUser | null> {
-    return this.database.user.findUnique({ where: { id }, select: identityFields });
+  findByEmail(email: string) {
+    return this.database.user.findUnique({
+      where: { email },
+      select: { ...identityFields, passwordHash: true, lockedAt: true, sessionVersion: true },
+    });
+  }
+
+  findIdentityById(id: string) {
+    return this.database.user.findUnique({
+      where: { id }, select: { ...identityFields, displayName: true, lockedAt: true, sessionVersion: true },
+    });
   }
 }

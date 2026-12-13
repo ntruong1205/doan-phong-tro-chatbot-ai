@@ -15,6 +15,8 @@ import {
 } from '../../components/student/PortalPrimitives'
 import type { PortalBlockState } from '../../components/student/PortalPrimitives'
 import { useAdminPreview } from '../../contexts/adminPreviewContextObject'
+import { useAdminCollection } from '../../hooks/useAdminCollection'
+import { adminService } from '../../services/adminService'
 import type { AdminListingRecord } from '../../types/admin'
 import { ListingStatus } from '../../types/api'
 import { formatRentVnd, formatSizeM2, resolveRenderableImageUrl } from '../../utils/format'
@@ -30,8 +32,13 @@ const STATUS_BADGE: Record<ListingStatus, { label: string; className: string }> 
 const PAGE_SIZE = 5
 const EMPTY_LISTINGS: AdminListingRecord[] = []
 
+function isPublic(listing: AdminListingRecord) {
+  return listing.public ?? (!listing.hidden && listing.available && listing.status === 'approved')
+}
+
 export function AdminListingsPage() {
   const location = useLocation()
+  const targetId = new URLSearchParams(location.search).get('targetId')
   const basePath = resolvePortalBasePath(location.pathname, 'admin')
   const isPreview = import.meta.env.DEV && basePath.startsWith('/dev/ui-preview')
   const previewContext = useAdminPreview()
@@ -51,7 +58,8 @@ export function AdminListingsPage() {
   const [detailTarget, setDetailTarget] = useState<AdminListingRecord | null>(null)
   const [hideTarget, setHideTarget] = useState<AdminListingRecord | null>(null)
 
-  const items = activePreview ? previewItems : EMPTY_LISTINGS
+  const live = useAdminCollection(Boolean(activePreview), adminService.listListings, EMPTY_LISTINGS)
+  const items = activePreview ? previewItems : live.items
 
   const areas = useMemo(() => {
     const map = new Map<string, string>()
@@ -64,12 +72,13 @@ export function AdminListingsPage() {
   const filtered = useMemo(() => {
     const q = keyword.trim().toLowerCase()
     const base = items.filter((item) => {
-      if (q && !item.title.toLowerCase().includes(q) && !item.address.toLowerCase().includes(q)) {
+      if (targetId && item.id !== targetId) return false
+      if (q && !item.id.includes(q) && !item.title.toLowerCase().includes(q) && !item.address.toLowerCase().includes(q)) {
         return false
       }
       if (areaFilter && item.area?.id !== areaFilter) return false
       if (statusFilter !== 'all' && item.status !== statusFilter) return false
-      if (visibilityFilter === 'visible' && item.hidden) return false
+      if (visibilityFilter === 'visible' && !isPublic(item)) return false
       if (visibilityFilter === 'hidden' && !item.hidden) return false
       if (availabilityFilter === 'available' && !item.available) return false
       if (availabilityFilter === 'unavailable' && item.available) return false
@@ -82,26 +91,28 @@ export function AdminListingsPage() {
       return [...base].sort((a, b) => Number(b.monthlyRentVnd) - Number(a.monthlyRentVnd))
     }
     return base
-  }, [items, keyword, areaFilter, statusFilter, visibilityFilter, availabilityFilter, sortOrder])
+  }, [items, keyword, areaFilter, statusFilter, visibilityFilter, availabilityFilter, sortOrder, targetId])
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const safePage = Math.min(page, totalPages)
   const pagedItems = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
 
-  const effectiveState: PortalBlockState | 'ready' = activePreview
-    ? filtered.length > 0
-      ? 'ready'
-      : 'empty'
-    : 'unavailable'
+  const effectiveState: PortalBlockState | 'ready' = !activePreview && live.status !== 'ready'
+    ? live.status
+    : filtered.length ? 'ready' : 'empty'
 
-  const handleHideListingPreview = (reason: string) => {
-    if (!activePreview || !hideTarget) return
+  const handleHideListing = async (reason: string) => {
+    if (!hideTarget) return
     const target = hideTarget
-    setPreviewItems((prev) =>
+    if (!activePreview) {
+      if (!live.accessToken) return
+      await adminService.hideContent(live.accessToken, 'listings', target.id, reason)
+      live.reload()
+    } else setPreviewItems((prev) =>
       prev.map((row) => (row.id === target.id ? { ...row, hidden: true } : row)),
     )
     setHideTarget(null)
-    setPreviewNotice(`Đã mô phỏng ẩn tin "${target.title}" (${reason}).`)
+    setPreviewNotice(`Đã ẩn tin "${target.title}" (${reason}).`)
   }
 
   return (
@@ -113,6 +124,10 @@ export function AdminListingsPage() {
       />
 
       <AdminPreviewBanner show={Boolean(activePreview)} notice={previewNotice} />
+      {targetId && <Link className="text-sm font-semibold text-[#2457D6]" to={`${basePath}/listings`}>Xem tất cả tin</Link>}
+      {!activePreview && previewNotice && <p role="status" className="text-sm text-[#0F766E]">{previewNotice}</p>}
+      {effectiveState === 'loading' && <PortalStatusBlock state="loading" title="Đang tải dữ liệu" description="Vui lòng chờ." />}
+      {effectiveState === 'error' && <PortalStatusBlock state="error" title="Chưa tải được dữ liệu" description="Thử kết nối lại." onRetry={live.reload} />}
 
       <PortalContentCard compact>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[1.4fr_1fr_1fr_1fr_1fr_0.95fr]">
@@ -259,10 +274,10 @@ export function AdminListingsPage() {
                       <td className="px-3.5 py-3.5 text-[12.5px]">
                         <span
                           className={`font-semibold ${
-                            listing.hidden ? 'text-[#B91C1C]' : 'text-[#0F766E]'
+                            isPublic(listing) ? 'text-[#0F766E]' : 'text-[#B91C1C]'
                           }`}
                         >
-                          {listing.hidden ? 'Đã ẩn' : 'Công khai'}
+                          {listing.hidden ? 'Đã ẩn' : isPublic(listing) ? 'Công khai' : 'Chưa công khai'}
                         </span>
                         <span className="text-[#94A3B8]"> · </span>
                         <span className="text-[#475569]">
@@ -271,24 +286,14 @@ export function AdminListingsPage() {
                       </td>
                       <td className="px-3.5 py-3.5 text-right">
                         <div className="inline-flex items-center gap-2">
-                          {activePreview ? (
-                            <button
-                              type="button"
-                              onClick={() => setDetailTarget(listing)}
-                              className="inline-flex h-8 items-center gap-1 rounded-[8px] border border-[#E2E8F0] bg-white px-2.5 text-[12.5px] font-semibold text-[#0F172A] hover:bg-[#F8FAFC]"
-                            >
-                              <Eye className="h-3.5 w-3.5" />
-                              <span>Xem</span>
-                            </button>
-                          ) : (
-                            <Link
-                              to={`/listings/${listing.id}`}
-                              className="inline-flex h-8 items-center gap-1 rounded-[8px] border border-[#E2E8F0] bg-white px-2.5 text-[12.5px] font-semibold text-[#0F172A] hover:bg-[#F8FAFC]"
-                            >
-                              <Eye className="h-3.5 w-3.5" />
-                              <span>Xem</span>
-                            </Link>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => setDetailTarget(listing)}
+                            className="inline-flex h-8 items-center gap-1 rounded-[8px] border border-[#E2E8F0] bg-white px-2.5 text-[12.5px] font-semibold text-[#0F172A] hover:bg-[#F8FAFC]"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            <span>Xem</span>
+                          </button>
                           {!listing.hidden ? (
                             <button
                               type="button"
@@ -329,8 +334,8 @@ export function AdminListingsPage() {
       {effectiveState === 'unavailable' ? (
         <PortalStatusBlock
           state="unavailable"
-          title="Danh sách quản lý tin đăng toàn hệ thống đang được hoàn thiện"
-          description="Khi chức năng truy vấn toàn bộ tin đăng cho quản trị viên sẵn sàng, bảng dữ liệu và thao tác ẩn tin vi phạm sẽ hiển thị tại đây."
+          title="Cần đăng nhập quản trị"
+          description="Hãy đăng nhập lại để tải dữ liệu quản trị."
         />
       ) : null}
 
@@ -341,7 +346,7 @@ export function AdminListingsPage() {
           aria-modal="true"
           aria-label="Chi tiết tin đăng"
         >
-          <div className="w-full max-w-[520px] rounded-[20px] bg-white p-6 shadow-[0_24px_60px_rgba(15,23,42,0.22)]">
+          <div className="max-h-[90vh] w-full max-w-[520px] overflow-y-auto rounded-[20px] bg-white p-6 [overflow-wrap:anywhere] shadow-[0_24px_60px_rgba(15,23,42,0.22)]">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[11.5px] font-bold ${STATUS_BADGE[detailTarget.status].className}`}>
@@ -372,6 +377,12 @@ export function AdminListingsPage() {
                 <span>{detailTarget.address}</span>
               </p>
               <p className="rounded-[12px] bg-[#F8FAFC] p-3.5 text-[#334155]">{detailTarget.description}</p>
+              {detailTarget.ownerId && <Link className="block font-semibold text-[#2457D6]" to={`${basePath}/users?targetId=${encodeURIComponent(detailTarget.ownerId)}`}>
+                Mở tài khoản #{detailTarget.ownerId}
+              </Link>}
+              {isPublic(detailTarget) && <Link className="block font-semibold text-[#2457D6]" to={`/listings/${detailTarget.id}`}>
+                Xem trang công khai
+              </Link>}
             </div>
           </div>
         </div>
@@ -386,10 +397,7 @@ export function AdminListingsPage() {
         confirmTitle="Xác nhận ẩn tin đăng này?"
         confirmDescription="Tin sẽ bị ẩn khỏi kết quả tìm kiếm công khai nhưng không bị xóa vĩnh viễn."
         submitLabel="Ẩn tin đăng"
-        unavailableMessage={
-          activePreview ? undefined : 'Chức năng ẩn tin đăng vi phạm hiện chưa khả dụng.'
-        }
-        onSubmit={activePreview ? handleHideListingPreview : undefined}
+        onSubmit={handleHideListing}
         onClose={() => setHideTarget(null)}
       />
     </div>

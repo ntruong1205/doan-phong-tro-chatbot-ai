@@ -20,14 +20,9 @@ interface FetchSnapshot {
 }
 
 export function usePublicListings(params?: ListingSearchParams): UsePublicListingsResult {
-  const areaId = params?.areaId
-  const minRent = params?.minRent
-  const maxRent = params?.maxRent
-  const amenityIds = params?.amenityIds
-
   const [tick, setTick] = useState(0)
-  const requestKey = `${areaId ?? ''}|${minRent ?? ''}|${maxRent ?? ''}|${amenityIds ?? ''}|${tick}`
-
+  const query = JSON.stringify(params ?? {})
+  const requestKey = query + ':' + tick
   const [snapshot, setSnapshot] = useState<FetchSnapshot | null>(null)
 
   const reload = useCallback(() => {
@@ -38,15 +33,7 @@ export function usePublicListings(params?: ListingSearchParams): UsePublicListin
     const controller = new AbortController()
 
     listingsService
-      .listPublicListings(
-        {
-          areaId,
-          minRent,
-          maxRent,
-          amenityIds,
-        },
-        controller.signal,
-      )
+      .listPublicListings(JSON.parse(query), controller.signal)
       .then((data) => {
         if (controller.signal.aborted) return
         setSnapshot({
@@ -79,7 +66,7 @@ export function usePublicListings(params?: ListingSearchParams): UsePublicListin
     return () => {
       controller.abort()
     }
-  }, [areaId, minRent, maxRent, amenityIds, requestKey])
+  }, [query, requestKey])
 
   if (!snapshot || snapshot.key !== requestKey) {
     return { items: [], state: 'loading', errorMessage: null, reload }

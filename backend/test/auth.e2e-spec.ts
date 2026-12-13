@@ -21,6 +21,20 @@ describe('Account API', () => {
     expect(response.body).toEqual({ id: expect.any(String), role });
   });
 
+  it('updates a profile and revokes the old session after changing password', async () => {
+    const api = request(fixture.app.getHttpServer());
+    const data = { email: fixture.email('profile'), password: samplePassword };
+    await api.post(route).send({ ...data, role: 'student' }).expect(201);
+    const session = await api.post('/api/v1/auth/login').send(data).expect(200);
+    const auth = { Authorization: 'Bearer ' + session.body.accessToken };
+    await api.patch('/api/v1/me').set(auth).send({ displayName: 'Sinh viên mẫu' }).expect(200);
+    const me = await api.get('/api/v1/me').set(auth).expect(200);
+    expect(me.body.displayName).toBe('Sinh viên mẫu');
+    await api.patch('/api/v1/me/password').set(auth)
+      .send({ currentPassword: samplePassword, newPassword: samplePassword + '2' }).expect(200);
+    await api.get('/api/v1/me').set(auth).expect(401);
+  });
+
   it('stores an Argon2id hash', async () => {
     const email = fixture.email('hash');
     await request(fixture.app.getHttpServer()).post(route)

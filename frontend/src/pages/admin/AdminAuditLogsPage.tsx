@@ -14,6 +14,8 @@ import {
 } from '../../components/student/PortalPrimitives'
 import type { PortalBlockState } from '../../components/student/PortalPrimitives'
 import { useAdminPreview } from '../../contexts/adminPreviewContextObject'
+import { useAdminCollection } from '../../hooks/useAdminCollection'
+import { adminService } from '../../services/adminService'
 import type { AdminAuditAction, AdminAuditLogRecord } from '../../types/admin'
 import { resolvePortalBasePath } from '../../utils/portalPaths'
 
@@ -21,11 +23,14 @@ const ACTION_BADGE: Record<AdminAuditAction, string> = {
   approve_listing: 'bg-[#CCFBF1] text-[#0F766E]',
   reject_listing: 'bg-[#FEF3C7] text-[#B45309]',
   hide_listing: 'bg-[#FEE2E2] text-[#B91C1C]',
-  lock_user: 'bg-[#FEE2E2] text-[#B91C1C]',
+  lock_account: 'bg-[#FEE2E2] text-[#B91C1C]',
+  unlock_account: 'bg-[#CCFBF1] text-[#0F766E]',
+  change_report_status: 'bg-[#EFF6FF] text-[#2457D6]',
   hide_review: 'bg-[#EFF6FF] text-[#2457D6]',
 }
 
 const PAGE_SIZE = 5
+const EMPTY_LOGS: AdminAuditLogRecord[] = []
 
 export function AdminAuditLogsPage() {
   const location = useLocation()
@@ -34,10 +39,9 @@ export function AdminAuditLogsPage() {
   const previewContext = useAdminPreview()
   const activePreview = isPreview ? previewContext : null
 
-  const logs: AdminAuditLogRecord[] = useMemo(
-    () => (activePreview ? activePreview.auditLogs : []),
-    [activePreview],
-  )
+  const live = useAdminCollection(Boolean(activePreview), adminService.listAudit, EMPTY_LOGS)
+  const logs = activePreview ? activePreview.auditLogs : live.items
+  const [loadedAt] = useState(Date.now)
   const [keyword, setKeyword] = useState('')
   const [actionFilter, setActionFilter] = useState('all')
   const [timeRange, setTimeRange] = useState('30d')
@@ -46,7 +50,10 @@ export function AdminAuditLogsPage() {
 
   const filtered = useMemo(() => {
     const q = keyword.trim().toLowerCase()
+    const hours = Number.parseInt(timeRange, 10) * 24
+    const startsAt = loadedAt - hours * 60 * 60 * 1000
     return logs.filter((item) => {
+      if (!activePreview && Date.parse(item.createdAt) < startsAt) return false
       if (actionFilter !== 'all' && item.action !== actionFilter) return false
       if (
         q &&
@@ -58,17 +65,15 @@ export function AdminAuditLogsPage() {
       }
       return true
     })
-  }, [logs, actionFilter, keyword])
+  }, [logs, actionFilter, keyword, timeRange, activePreview, loadedAt])
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const safePage = Math.min(page, totalPages)
   const pagedLogs = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
 
-  const effectiveState: PortalBlockState | 'ready' = activePreview
-    ? filtered.length > 0
-      ? 'ready'
-      : 'empty'
-    : 'unavailable'
+  const effectiveState: PortalBlockState | 'ready' = !activePreview && live.status !== 'ready'
+    ? live.status
+    : filtered.length ? 'ready' : 'empty'
 
   return (
     <div className="space-y-5">
@@ -79,6 +84,8 @@ export function AdminAuditLogsPage() {
       />
 
       <AdminPreviewBanner show={Boolean(activePreview)} />
+      {effectiveState === 'loading' && <PortalStatusBlock state="loading" title="Đang tải nhật ký" description="Vui lòng chờ." />}
+      {effectiveState === 'error' && <PortalStatusBlock state="error" title="Chưa tải được nhật ký" description="Thử kết nối lại." onRetry={live.reload} />}
 
       <PortalContentCard compact>
         <div className="grid gap-3 md:grid-cols-[1.4fr_1fr_1fr]">
@@ -107,10 +114,12 @@ export function AdminAuditLogsPage() {
             className={ADMIN_SELECT_CLASS}
           >
             <option value="all">Loại thao tác: Tất cả</option>
-            <option value="approve_listing">Phê duyệt tin đăng</option>
-            <option value="reject_listing">Từ chối tin đăng</option>
+            {activePreview && <option value="approve_listing">Phê duyệt tin đăng</option>}
+            {activePreview && <option value="reject_listing">Từ chối tin đăng</option>}
+            <option value="unlock_account">Mở khóa tài khoản</option>
+            <option value="change_report_status">Đổi trạng thái báo cáo</option>
             <option value="hide_listing">Ẩn tin vi phạm</option>
-            <option value="lock_user">Khóa tài khoản</option>
+            <option value="lock_account">Khóa tài khoản</option>
             <option value="hide_review">Ẩn đánh giá</option>
           </select>
 
@@ -192,8 +201,8 @@ export function AdminAuditLogsPage() {
       {effectiveState === 'unavailable' ? (
         <PortalStatusBlock
           state="unavailable"
-          title="Nhật ký quản trị đang được hoàn thiện"
-          description="Lịch sử thao tác kiểm duyệt và xử lý vi phạm (chỉ đọc) sẽ hiển thị tại đây khi hệ thống hỗ trợ."
+          title="Cần đăng nhập quản trị"
+          description="Hãy đăng nhập lại để tải dữ liệu quản trị."
         />
       ) : null}
 
@@ -204,7 +213,7 @@ export function AdminAuditLogsPage() {
           aria-modal="true"
           aria-label="Chi tiết nhật ký quản trị"
         >
-          <div className="w-full max-w-[460px] rounded-[20px] bg-white p-6 shadow-[0_24px_60px_rgba(15,23,42,0.22)]">
+          <div className="max-h-[90vh] w-full max-w-[460px] overflow-y-auto rounded-[20px] bg-white p-6 [overflow-wrap:anywhere] shadow-[0_24px_60px_rgba(15,23,42,0.22)]">
             <div className="flex items-center justify-between">
               <h2 className="text-[18px] font-bold text-[#0F172A]">Chi tiết nhật ký</h2>
               <button

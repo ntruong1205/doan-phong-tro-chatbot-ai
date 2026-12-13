@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { ArrowUpRight, Lock, MapPin, PhoneCall, Search } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import {
@@ -6,6 +5,7 @@ import {
   PortalPageHeader,
   PortalStatusBlock,
 } from '../../components/student/PortalPrimitives'
+import { usePortalRows } from '../../hooks/usePortalRows'
 import type { PortalBlockState } from '../../components/student/PortalPrimitives'
 
 interface ContactRecord {
@@ -18,8 +18,11 @@ interface ContactRecord {
 }
 
 export function StudentContactsPage() {
-  const [loadState] = useState<PortalBlockState | 'ready'>('unavailable')
-  const [records] = useState<ContactRecord[]>([])
+  const { loadState, rows } = usePortalRows<{ listingId: string; viewedAt: string }>('/contacts/mine')
+  const records: ContactRecord[] = rows.map((row, i) => ({
+    id: String(i), listingId: row.listingId, listingTitle: 'Phòng #' + row.listingId,
+    areaName: 'Liên hệ chủ trọ', createdAt: new Date(row.viewedAt).toLocaleString('vi-VN'), statusLabel: 'Đã xem',
+  }))
 
   const effectiveState: PortalBlockState | 'ready' =
     loadState === 'ready' && records.length === 0 ? 'empty' : loadState
@@ -28,7 +31,7 @@ export function StudentContactsPage() {
     <div className="space-y-6">
       <PortalPageHeader
         title="Liên hệ chủ trọ"
-        description="Theo dõi các lần bạn đã mở thông tin hoặc gửi yêu cầu liên hệ với chủ trọ."
+        description="Theo dõi các lần bạn đã mở thông tin liên hệ với chủ trọ."
       />
 
       {effectiveState === 'loading' ? (
@@ -102,22 +105,6 @@ export function StudentContactsPage() {
         />
       ) : null}
 
-      {effectiveState === 'unavailable' ? (
-        <PortalStatusBlock
-          state="unavailable"
-          title="Lịch sử liên hệ đang được hoàn thiện"
-          description="Khi chức năng kết nối chủ trọ hoàn tất, bạn có thể xem lại các phòng đã liên hệ tại đây."
-          action={
-            <Link
-              to="/rooms"
-              className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-[#2457D6] px-5 text-[13.5px] font-semibold text-white hover:bg-[#1D46B3]"
-            >
-              <Search className="h-4 w-4" />
-              <span>Tìm phòng</span>
-            </Link>
-          }
-        />
-      ) : null}
 
       {effectiveState === 'error' ? (
         <PortalStatusBlock

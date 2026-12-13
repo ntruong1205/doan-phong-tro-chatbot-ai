@@ -1,7 +1,9 @@
 import { useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import { AlertCircle, Compass, MapPin, Minus, Plus, Trash2 } from 'lucide-react'
-import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from 'react-leaflet'
+import { mapError } from './mapConfig'
+import { RoomieTiles } from './RoomieTiles'
+import { MapContainer, Marker, useMap, useMapEvents } from 'react-leaflet'
 
 interface LocationPickerMapProps {
   latitude: number | null
@@ -76,13 +78,7 @@ export function LocationPickerMap({ latitude, longitude, onChange }: LocationPic
           scrollWheelZoom
           className="roomie-leaflet-container h-full w-full"
         >
-          <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-            eventHandlers={{
-              tileerror: () => setTileError(true),
-            }}
-          />
+          <RoomieTiles onError={setTileError} />
 
           <PickerEventsLayer
             onPick={handlePick}
@@ -144,7 +140,7 @@ export function LocationPickerMap({ latitude, longitude, onChange }: LocationPic
         {tileError ? (
           <div className="pointer-events-none absolute left-3 top-3 z-[400] flex items-center gap-2 rounded-[10px] bg-[#FEF3C7] px-3 py-2 text-[12px] text-[#92400E]">
             <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>Không thể tải lớp nền bản đồ.</span>
+            <span>{mapError}</span>
           </div>
         ) : null}
       </div>

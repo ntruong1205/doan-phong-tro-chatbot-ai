@@ -3,6 +3,8 @@
   "version": "1.0.0",
   "scripts": {
     "test": "npm run test:e2e",
+    "db:demo": "node scripts/demo.cjs",
+    "db:seed": "node scripts/seed.cjs",
     "db:generate": "prisma generate",
     "db:deploy": "prisma migrate deploy",
     "build": "tsc -p tsconfig.build.json",
@@ -29,7 +31,8 @@
     "dotenv": "^18.0.10",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2"
+    "rxjs": "^7.8.2",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@apidevtools/swagger-parser": "^13.1.0",

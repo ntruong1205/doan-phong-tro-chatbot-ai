@@ -24,6 +24,7 @@ export function SearchBarSection({
   onApply,
   onReset,
 }: SearchBarSectionProps) {
+  const [roomType, setRoomType] = useState(activeParams.roomType ?? '')
   const [areaId, setAreaId] = useState(activeParams.areaId ?? '')
   const [priceIndex, setPriceIndex] = useState(() => {
     const found = PRICE_PRESETS.findIndex(
@@ -48,6 +49,7 @@ export function SearchBarSection({
     event.preventDefault()
     const preset = PRICE_PRESETS[priceIndex] ?? PRICE_PRESETS[0]
     onApply({
+      roomType: roomType || undefined,
       areaId: areaId || undefined,
       minRent: preset.minRent || undefined,
       maxRent: preset.maxRent || undefined,
@@ -57,6 +59,7 @@ export function SearchBarSection({
   }
 
   const handleClear = () => {
+    setRoomType('')
     setAreaId('')
     setPriceIndex(0)
     setSelectedAmenities([])
@@ -136,13 +139,7 @@ export function SearchBarSection({
               <span>Loại phòng</span>
             </label>
             <select
-              id="search-room-type"
-              disabled
-              defaultValue=""
-              className="h-12 w-full cursor-not-allowed rounded-[12px] bg-[#F1F5F9] px-3.5 text-[14px] font-medium text-[#64748B]"
-            >
-              <option value="">Tạm thời chưa khả dụng</option>
-            </select>
+              id="search-room-type" value={roomType} onChange={e => setRoomType(e.target.value)} className="h-12 w-full rounded-xl bg-slate-50 px-3 text-sm"><option value="">Tất cả loại phòng</option><option value="room">Phòng trọ</option><option value="studio">Studio</option><option value="apartment">Căn hộ mini</option><option value="shared">Ở ghép</option></select>
           </div>
 
           <div className="flex items-center gap-2.5 md:col-span-2 lg:col-span-1">

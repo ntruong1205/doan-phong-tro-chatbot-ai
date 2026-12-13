@@ -4,13 +4,17 @@ import { Link } from 'react-router-dom'
 import { ConfirmDialog } from '../../components/common/ConfirmDialog'
 import { SearchRoomCard } from '../../components/listings/SearchRoomCard'
 import { PortalPageHeader, PortalStatusBlock } from '../../components/student/PortalPrimitives'
+import { usePortalRows } from '../../hooks/usePortalRows'
+import { useAuth } from '../../hooks/useAuth'
+import { apiRequest } from '../../services/apiClient'
 import type { PortalBlockState } from '../../components/student/PortalPrimitives'
 import type { Listing } from '../../types/api'
 import type { SortOrder } from '../../utils/listingFilters'
 
 export function StudentSavedRoomsPage() {
-  const [loadState] = useState<PortalBlockState | 'ready'>('unavailable')
-  const [savedItems, setSavedItems] = useState<Listing[]>([])
+  const { loadState, rows: savedItems, setRows: setSavedItems } = usePortalRows<Listing>('/favorites')
+  const { accessToken } = useAuth()
+  const [failure, setFailure] = useState(false)
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
   const [sortOrder, setSortOrder] = useState<SortOrder>('default')
   const [pendingUnsave, setPendingUnsave] = useState<Listing | null>(null)
@@ -28,14 +32,19 @@ export function StudentSavedRoomsPage() {
   const effectiveState: PortalBlockState | 'ready' =
     loadState === 'ready' && sortedItems.length === 0 ? 'empty' : loadState
 
-  const handleConfirmUnsave = () => {
-    if (!pendingUnsave) return
+  const handleConfirmUnsave = async () => {
+    if (!pendingUnsave || !accessToken) return
+    try {
+      await apiRequest('/favorites/' + pendingUnsave.id, { method: 'DELETE', token: accessToken })
+      setFailure(false)
+    } catch { setFailure(true); setPendingUnsave(null); return }
     setSavedItems((prev) => prev.filter((item) => item.id !== pendingUnsave.id))
     setPendingUnsave(null)
   }
 
   return (
     <div className="space-y-6">
+      {failure && <p role="alert">Không thể bỏ lưu. Vui lòng thử lại.</p>}
       <PortalPageHeader
         title="Phòng đã lưu"
         description={
@@ -145,22 +154,6 @@ export function StudentSavedRoomsPage() {
         />
       ) : null}
 
-      {effectiveState === 'unavailable' ? (
-        <PortalStatusBlock
-          state="unavailable"
-          title="Tính năng lưu phòng đang được hoàn thiện"
-          description="Danh sách phòng yêu thích sẽ hiển thị tại đây ngay khi chức năng lưu phòng theo tài khoản sẵn sàng."
-          action={
-            <Link
-              to="/rooms"
-              className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-[#2457D6] px-5 text-[13.5px] font-semibold text-white hover:bg-[#1D46B3]"
-            >
-              <Search className="h-4 w-4" />
-              <span>Khám phá phòng</span>
-            </Link>
-          }
-        />
-      ) : null}
 
       {effectiveState === 'error' ? (
         <PortalStatusBlock

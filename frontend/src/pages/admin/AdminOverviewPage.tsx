@@ -8,7 +8,7 @@ import { useAdminPreview } from '../../contexts/adminPreviewContextObject'
 import { useAuth } from '../../hooks/useAuth'
 import { adminService } from '../../services/adminService'
 import type { PendingModerationListing } from '../../services/adminService'
-import type { AdminReportStatus, AdminTimeRange } from '../../types/admin'
+import type { AdminReportRecord, AdminStats, AdminReportStatus, AdminTimeRange } from '../../types/admin'
 import { formatRentVnd, resolveRenderableImageUrl } from '../../utils/format'
 import { resolvePortalBasePath } from '../../utils/portalPaths'
 
@@ -20,7 +20,7 @@ const TIME_RANGES: readonly { id: AdminTimeRange; label: string }[] = [
 
 const REPORT_STATUS_BADGE: Record<AdminReportStatus, { label: string; className: string }> = {
   new: { label: 'Mới', className: 'bg-[#EFF6FF] text-[#2457D6]' },
-  processing: { label: 'Đang xử lý', className: 'bg-[#FEF3C7] text-[#B45309]' },
+  in_progress: { label: 'Đang xử lý', className: 'bg-[#FEF3C7] text-[#B45309]' },
   resolved: { label: 'Đã xử lý', className: 'bg-[#CCFBF1] text-[#0F766E]' },
 }
 
@@ -49,23 +49,53 @@ export function AdminOverviewPage() {
     return () => controller.abort()
   }, [accessToken, activePreview])
 
+  const [stats, setStats] = useState<AdminStats>()
+  const [reports, setReports] = useState<AdminReportRecord[]>()
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    if (!accessToken || activePreview) return
+    const controller = new AbortController()
+    const to = new Date()
+    const from = new Date(to.getTime() - parseInt(timeRange) * 86400000)
+    Promise.all([
+      adminService.getStats(accessToken, from.toISOString(), to.toISOString(), controller.signal),
+      adminService.listReports(accessToken, controller.signal),
+    ]).then(([summary, rows]) => {
+      if (controller.signal.aborted) return
+      setStats(summary)
+      setReports(rows.filter(r => r.status !== 'resolved'))
+      setFailed(false)
+    }).catch(() => {
+      if (!controller.signal.aborted) { setFailed(true); setStats(undefined); setReports(undefined) }
+    })
+    return () => controller.abort()
+  }, [accessToken, activePreview, timeRange])
+
   const pendingItems = activePreview ? activePreview.pendingModeration : apiPendingItems
-  const activityData = activePreview ? activePreview.activityByRange[timeRange] : []
-  const previewKpi = activePreview ? activePreview.kpisByRange[timeRange] : null
+  const activityData = activePreview ? activePreview.activityByRange[timeRange] : stats ? Array.from({ length: parseInt(timeRange) + 1 }, (_, i) => {
+    const day = new Date(Date.parse(stats.period.from) + i * 86400000 + 7 * 3600000).toISOString().slice(0,10)
+    const item = stats.activity.find(row => row.day === day)
+    return { date: day.slice(5).split('-').reverse().join('/'), listings: item?.listings ?? 0, approved: item?.approved ?? 0 }
+  }) : []
+  const previewKpi = activePreview ? activePreview.kpisByRange[timeRange] : stats ? {
+    totalUsers: stats.totalAccounts, usersTrend: 'Đăng ký trong kỳ',
+    totalListings: stats.listingCounts.reduce((sum, row) => sum + row.count, 0), listingsTrend: 'Tạo trong kỳ',
+    openReports: reports?.length ?? 0, reportsTrend: 'Chưa giải quyết trên toàn hệ thống',
+  } : null
   const previewOpenReports = activePreview
     ? activePreview.reports.filter((item) => item.status !== 'resolved')
-    : []
+    : reports ?? []
 
   const kpis = [
     {
-      label: 'Tổng người dùng',
+      label: 'Người dùng mới',
       value: previewKpi ? previewKpi.totalUsers.toLocaleString('vi-VN') : '—',
       subtext: previewKpi ? previewKpi.usersTrend : 'Chưa có dữ liệu thống kê',
       Icon: Users,
       tone: 'bg-[#EFF6FF] text-[#2457D6]',
     },
     {
-      label: 'Tổng tin đăng',
+      label: 'Tin đăng mới',
       value: previewKpi ? previewKpi.totalListings.toLocaleString('vi-VN') : '—',
       subtext: previewKpi ? previewKpi.listingsTrend : 'Chưa có dữ liệu thống kê',
       Icon: Building2,
@@ -208,10 +238,10 @@ export function AdminOverviewPage() {
           <div className="flex h-[200px] flex-col items-center justify-center rounded-[14px] bg-[#F8FAFC] px-6 text-center">
             <BarChart3 className="h-8 w-8 text-[#94A3B8]" />
             <p className="mt-3 text-[14.5px] font-semibold text-[#0F172A]">
-              Biểu đồ hoạt động đang chờ dữ liệu thống kê
+              {failed ? 'Không tải được báo cáo' : 'Đang tải thống kê…'}
             </p>
             <p className="mt-1 max-w-[440px] text-[13.5px] text-[#64748B]">
-              Dữ liệu chuỗi thời gian sẽ hiển thị tự động khi chức năng thống kê hệ thống hoàn thiện.
+              Số liệu theo ngày tại Việt Nam.
             </p>
           </div>
         )}
@@ -343,10 +373,10 @@ export function AdminOverviewPage() {
               </span>
               <div>
                 <p className="text-[14.5px] font-semibold text-[#0F172A]">
-                  Danh sách báo cáo vi phạm đang được hoàn thiện
+                  {failed ? 'Chưa tải được báo cáo' : reports || activePreview ? 'Không có báo cáo chờ xử lý' : 'Đang tải…'}
                 </p>
                 <p className="mt-1 text-[13.5px] text-[#64748B]">
-                  Các phản ánh mới từ sinh viên về tin đăng hoặc đánh giá sẽ hiển thị tại đây khi hệ thống hỗ trợ.
+                  Xem tất cả phản ánh trong mục Báo cáo vi phạm.
                 </p>
               </div>
             </div>

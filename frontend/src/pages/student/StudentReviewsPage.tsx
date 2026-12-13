@@ -7,20 +7,25 @@ import {
   PortalPageHeader,
   PortalStatusBlock,
 } from '../../components/student/PortalPrimitives'
+import { usePortalRows } from '../../hooks/usePortalRows'
+import { useAuth } from '../../hooks/useAuth'
+import { apiRequest } from '../../services/apiClient'
 import type { PortalBlockState } from '../../components/student/PortalPrimitives'
 
 interface StudentReviewRecord {
   id: string
   listingId: string
   listingTitle: string
+  hidden?: boolean
   rating: number
   comment: string
   createdAt: string
 }
 
 export function StudentReviewsPage() {
-  const [loadState] = useState<PortalBlockState | 'ready'>('unavailable')
-  const [reviews] = useState<StudentReviewRecord[]>([])
+  const { accessToken } = useAuth()
+  const { loadState, rows, reload } = usePortalRows<StudentReviewRecord>('/reviews/mine')
+  const reviews = rows.map(row => ({ ...row, listingTitle: 'Phòng #' + row.listingId }))
   const [editingReview, setEditingReview] = useState<StudentReviewRecord | null>(null)
 
   const effectiveState: PortalBlockState | 'ready' =
@@ -73,13 +78,13 @@ export function StudentReviewsPage() {
                         />
                       ))}
                     </div>
-                    <span className="text-[12.5px] text-[#64748B]">• {review.createdAt}</span>
+                    <span className="text-[12.5px] text-[#64748B]">• {new Date(review.createdAt).toLocaleDateString('vi-VN')}</span>
                   </div>
                 </div>
 
                 <button
                   type="button"
-                  onClick={() => setEditingReview(review)}
+                  disabled={review.hidden} onClick={() => setEditingReview(review)}
                   className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] bg-[#EFF6FF] px-3.5 text-[13px] font-semibold text-[#2457D6] hover:bg-[#DBEAFE]"
                 >
                   <Pencil className="h-3.5 w-3.5" />
@@ -109,22 +114,6 @@ export function StudentReviewsPage() {
         />
       ) : null}
 
-      {effectiveState === 'unavailable' ? (
-        <PortalStatusBlock
-          state="unavailable"
-          title="Chức năng đánh giá đang được hoàn thiện"
-          description="Khi tính năng đánh giá mở, toàn bộ nhận xét và điểm sao của bạn sẽ được quản lý tập trung tại đây."
-          action={
-            <Link
-              to="/rooms"
-              className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-[#2457D6] px-5 text-[13.5px] font-semibold text-white hover:bg-[#1D46B3]"
-            >
-              <Search className="h-4 w-4" />
-              <span>Xem phòng</span>
-            </Link>
-          }
-        />
-      ) : null}
 
       {effectiveState === 'error' ? (
         <PortalStatusBlock
@@ -151,7 +140,15 @@ export function StudentReviewsPage() {
       </PortalContentCard>
 
       <ReviewFormModal
+        key={editingReview?.id ?? 'closed'}
         open={Boolean(editingReview)}
+        onSubmit={async input => {
+          if (!editingReview || !accessToken) throw new Error('Vui lòng đăng nhập lại.')
+          await apiRequest('/reviews', { method: 'PATCH', token: accessToken,
+            body: { listingId: editingReview.listingId, ...input } })
+          setEditingReview(null)
+          reload()
+        }}
         listingTitle={editingReview?.listingTitle ?? ''}
         mode="edit"
         initialRating={editingReview?.rating ?? 0}
