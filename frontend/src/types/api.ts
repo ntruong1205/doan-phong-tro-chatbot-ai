@@ -28,6 +28,7 @@ export const ListingStatus = {
 export type ListingStatus = (typeof ListingStatus)[keyof typeof ListingStatus]
 
 export interface User {
+  displayName?: string
   id: string
   role: UserRole
 }

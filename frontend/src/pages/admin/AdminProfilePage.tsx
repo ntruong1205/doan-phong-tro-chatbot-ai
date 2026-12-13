@@ -1,3 +1,4 @@
+import { ProfileForms } from '../../components/common/ProfileForms'
 import { KeyRound, Mail, ShieldCheck, UserRound } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import { AdminPreviewBanner } from '../../components/admin/AdminUiPrimitives'
@@ -91,9 +92,7 @@ export function AdminProfilePage() {
               </div>
             </div>
 
-            <p className="rounded-[12px] bg-[#EFF6FF]/75 px-4 py-3 text-[13.5px] leading-[1.55] text-[#1E3A8A]">
-              Chức năng cập nhật thông tin cá nhân và đổi mật khẩu hiện chưa khả dụng.
-            </p>
+            <ProfileForms />
           </div>
         </PortalContentCard>
       </div>
