@@ -6,6 +6,7 @@ interface ViolationReportModalProps {
   open: boolean
   targetType: 'listing' | 'review'
   targetTitle: string
+  onSubmitReport?: (reason: string, details: string) => Promise<void>
   onClose: () => void
 }
 
@@ -21,6 +22,7 @@ export function ViolationReportModal({
   open,
   targetType,
   targetTitle,
+  onSubmitReport,
   onClose,
 }: ViolationReportModalProps) {
   const [reason, setReason] = useState<string>('')
@@ -29,6 +31,7 @@ export function ViolationReportModal({
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [unavailableNotice, setUnavailableNotice] = useState(false)
 
+  const [sending, setSending] = useState(false)
   if (!open) return null
 
   const handlePrepareSubmit = (event: React.FormEvent) => {
@@ -48,9 +51,19 @@ export function ViolationReportModal({
     setConfirmOpen(true)
   }
 
-  const handleConfirmSubmit = () => {
+  const handleConfirmSubmit = async () => {
     setConfirmOpen(false)
-    setUnavailableNotice(true)
+    if (!onSubmitReport) return setUnavailableNotice(true)
+    setSending(true)
+    try {
+      await onSubmitReport(reason, details.trim())
+      setReason('')
+      setDetails('')
+    } catch {
+      setFieldError('Chưa gửi được báo cáo. Vui lòng thử lại.')
+    } finally {
+      setSending(false)
+    }
   }
 
   return (
@@ -160,7 +173,7 @@ export function ViolationReportModal({
                 Đóng
               </button>
               <button
-                type="submit"
+                type="submit" disabled={sending}
                 className="inline-flex h-10 items-center rounded-[10px] bg-[#B91C1C] px-5 text-[13.5px] font-semibold text-white hover:bg-[#991B1B]"
               >
                 Gửi báo cáo
