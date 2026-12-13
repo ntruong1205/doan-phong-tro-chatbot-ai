@@ -25,6 +25,8 @@ model User {
 
   ownedListings  Listing[]       @relation("ListingOwner")
   moderationLogs ModerationLog[]
+  favorites      Favorite[]
+  contactRequests ContactRequest[]
 
   @@map("nguoi_dung")
 }
@@ -71,6 +73,8 @@ model Listing {
   createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   owner     User             @relation("ListingOwner", fields: [ownerId], references: [id], onDelete: Restrict)
   versions  ListingVersion[]
+  favorites Favorite[]
+  contactRequests ContactRequest[]
 
   @@map("listings")
 }
@@ -132,4 +136,30 @@ model ModerationLog {
   moderator   User               @relation(fields: [moderatorId], references: [id], onDelete: Restrict)
 
   @@map("moderation_logs")
+}
+
+model Favorite {
+  studentId String   @map("student_id") @db.Uuid
+  listingId BigInt   @map("listing_id")
+  savedAt   DateTime @default(now()) @map("saved_at") @db.Timestamptz(6)
+  student   User     @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@id([studentId, listingId])
+  @@index([studentId, savedAt(sort: Desc), listingId])
+  @@map("favorites")
+}
+
+model ContactRequest {
+  id        BigInt   @id @default(autoincrement())
+  studentId String   @map("student_id") @db.Uuid
+  listingId BigInt   @map("listing_id")
+  message   String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  student   User     @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([studentId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([listingId, createdAt(sort: Desc), id(sort: Desc)])
+  @@map("contact_requests")
 }

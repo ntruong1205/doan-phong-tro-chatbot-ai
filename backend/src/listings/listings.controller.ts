@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { Public } from '../auth/public.decorator';
 import { Role } from '../auth/role';
@@ -27,7 +27,7 @@ export class ListingsController {
 
   @Public()
   @Get()
-  list(@Query() query: { areaId?: string; minRent?: string; maxRent?: string; amenityIds?: string }) {
+  list(@Query() query: { areaId?: string | string[]; minRent?: string | string[]; maxRent?: string | string[]; minPrice?: string | string[]; maxPrice?: string | string[]; amenityIds?: string | string[] }) {
     return this.listings.publicList(query);
   }
 
@@ -77,5 +77,56 @@ export class ListingsController {
     const input = objectBody(body, ['reason']) as ModerationInput;
     if (input.reason !== undefined && typeof input.reason !== 'string') throw new ApiError(400, 'VALIDATION_ERROR', 'reason phải là chuỗi.');
     return this.listings.moderate(user.id, idValue(id), 'rejected', input.reason);
+  }
+}
+
+@Controller()
+export class ListingDiscoveryController {
+  constructor(private readonly listings: ListingsService) {}
+
+  @Roles(Role.Student)
+  @Get('me/favorites')
+  favorites(@CurrentUser() user: AuthenticatedUser) { return this.listings.favorites(user.id); }
+
+  @Roles(Role.Student)
+  @Put('listings/:id/favorite')
+  saveFavorite(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) { return this.listings.saveFavorite(user.id, idValue(id)); }
+
+  @Roles(Role.Student)
+  @Delete('listings/:id/favorite')
+  removeFavorite(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) { return this.listings.removeFavorite(user.id, idValue(id)); }
+
+  @Roles(Role.Student)
+  @Get('listings/:id/contact')
+  contact(@Param('id') id: string) { return this.listings.contact(idValue(id)); }
+
+  @Roles(Role.Student)
+  @Post('listings/:id/contact-requests')
+  contactRequest(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: { message?: string }) {
+    const input = objectBody(body, ['message']);
+    if (typeof input.message !== 'string' || !input.message.trim() || Array.from(input.message).length > 300) {
+      throw new ApiError(400, 'INVALID_CONTACT_REQUEST', 'Nội dung liên hệ phải có từ 1 đến 300 ký tự.');
+    }
+    return this.listings.createContactRequest(user.id, idValue(id), input.message);
+  }
+
+  @Roles(Role.Student)
+  @Get('me/contact-requests')
+  myContactRequests(@CurrentUser() user: AuthenticatedUser) { return this.listings.contactRequestsForStudent(user.id); }
+
+  @Roles(Role.Landlord)
+  @Get('landlord/contact-requests')
+  landlordContactRequests(@CurrentUser() user: AuthenticatedUser) { return this.listings.contactRequestsForLandlord(user.id); }
+
+  @Roles(Role.Landlord)
+  @Patch('listings/:id/location')
+  updateLocation(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: { latitude?: number; longitude?: number }) {
+    const input = objectBody(body, ['latitude', 'longitude']);
+    if (Object.keys(input).length !== 2 || typeof input.latitude !== 'number' || typeof input.longitude !== 'number'
+      || !Number.isFinite(input.latitude) || !Number.isFinite(input.longitude)
+      || input.latitude < -90 || input.latitude > 90 || input.longitude < -180 || input.longitude > 180) {
+      throw new ApiError(400, 'INVALID_COORDINATES', 'Tọa độ không hợp lệ.');
+    }
+    return this.listings.updateLocation(user.id, idValue(id), input.latitude, input.longitude);
   }
 }
