@@ -20,7 +20,8 @@ import { ReviewFormModal } from '../../components/listings/ReviewFormModal'
 import { ViolationReportModal } from '../../components/listings/ViolationReportModal'
 import { RoomMap } from '../../components/map/RoomMap'
 import { useAuth } from '../../hooks/useAuth'
-import { ApiClientError } from '../../services/apiClient'
+import { useSaveRoom } from '../../hooks/useSaveRoom'
+import { ApiClientError, apiRequest } from '../../services/apiClient'
 import { listingsService, type PublicReviews } from '../../services/listingsService'
 import type { Listing } from '../../types/api'
 import { formatRentVnd, formatSizeM2, resolveRenderableImageUrl } from '../../utils/format'
@@ -43,8 +44,17 @@ export function ListingDetailPage() {
   const [snapshot, setSnapshot] = useState<DetailSnapshot | null>(null)
   const [tick, setTick] = useState(0)
   const [activeImageIndex, setActiveImageIndex] = useState(0)
-  const [saveNotice, setSaveNotice] = useState(false)
-  const [contactNotice, setContactNotice] = useState(false)
+  const { save, favoriteHint: saveNotice } = useSaveRoom(id)
+  const [contact, setContact] = useState<{ key: string; value: string }>()
+  const key = user?.id + '/' + id
+  const contactNotice = contact?.key === key ? contact.value : ''
+  const reveal = async () => {
+    if (!canContribute || !accessToken) return setContact({ key, value: 'Chỉ sinh viên mới được xem liên hệ.' })
+    try {
+      const data = await apiRequest<{ contact: string }>('/listings/' + id + '/contact', { token: accessToken })
+      setContact({ key, value: data.contact })
+    } catch { setContact({ key, value: 'Chưa lấy được thông tin liên hệ.' }) }
+  }
   const [reviewModalOpen, setReviewModalOpen] = useState(false)
   const [reportTarget, setReportTarget] = useState<{ id: string; type: 'listing' | 'review'; title: string } | null>(null)
   const [reviewsState, setReviewsState] = useState<{ id: string; result: PublicReviews | null } | null>(null)
@@ -413,7 +423,7 @@ export function ListingDetailPage() {
                         redirectToAuth()
                         return
                       }
-                      setSaveNotice((prev) => !prev)
+                      void save()
                     }}
                     aria-label="Lưu phòng"
                     className="inline-flex h-11 items-center gap-2 rounded-[12px] bg-[#EFF6FF] px-4 text-[13.5px] font-semibold text-[#2457D6] transition-colors hover:bg-[#DBEAFE]"
@@ -425,7 +435,7 @@ export function ListingDetailPage() {
 
                 {saveNotice ? (
                   <p className="mt-3 rounded-[10px] bg-[#EFF6FF] px-3.5 py-2.5 text-[12.5px] text-[#1E40AF]">
-                    Tính năng đồng bộ phòng yêu thích hiện chưa khả dụng.
+                    {saveNotice}
                   </p>
                 ) : null}
 
@@ -457,7 +467,7 @@ export function ListingDetailPage() {
                     <>
                       <button
                         type="button"
-                        onClick={() => setContactNotice(true)}
+                        onClick={reveal}
                         className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-[12px] bg-[#2457D6] px-5 text-[14.5px] font-semibold text-white transition-colors hover:bg-[#1D46B3]"
                       >
                         <PhoneCall className="h-4 w-4" />
@@ -469,7 +479,7 @@ export function ListingDetailPage() {
                           role="status"
                           className="mt-3 rounded-[10px] bg-[#FEF3C7] px-3.5 py-2.5 text-[12.5px] text-[#92400E]"
                         >
-                          Chức năng mở thông tin liên hệ chủ trọ hiện chưa khả dụng.
+                          {contactNotice}
                         </p>
                       ) : null}
                     </>

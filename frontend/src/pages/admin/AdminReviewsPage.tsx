@@ -216,8 +216,8 @@ export function AdminReviewsPage() {
       {effectiveState === 'unavailable' ? (
         <PortalStatusBlock
           state="unavailable"
-          title="Danh sách quản lý đánh giá đang được hoàn thiện"
-          description="Khi hệ thống đánh giá sẵn sàng, quản trị viên có thể xem chi tiết và ẩn đánh giá vi phạm tại đây."
+          title="Cần đăng nhập quản trị"
+          description="Hãy đăng nhập lại để tải dữ liệu quản trị."
         />
       ) : null}
 

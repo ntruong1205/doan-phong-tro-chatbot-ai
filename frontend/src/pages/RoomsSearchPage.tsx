@@ -1,3 +1,4 @@
+import { useCatalogs } from '../hooks/useCatalogs'
 import { useMemo, useState } from 'react'
 import {
   AlertCircle,
@@ -19,8 +20,6 @@ import type { ListingSearchParams } from '../types/api'
 import { formatRentVnd } from '../utils/format'
 import {
   buildListingUrlSearchParams,
-  extractAvailableAmenities,
-  extractAvailableAreas,
   filterAndSortListings,
   parseListingSearchParams,
   SIZE_FILTER_OPTIONS,
@@ -30,7 +29,7 @@ import type { SizeFilterId, SortOrder } from '../utils/listingFilters'
 export function RoomsSearchPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const filters = useMemo(() => parseListingSearchParams(searchParams), [searchParams])
-  const { items, state, reload } = usePublicListings(filters)
+
 
   const [keywordInput, setKeywordInput] = useState('')
   const [appliedKeyword, setAppliedKeyword] = useState('')
@@ -39,17 +38,21 @@ export function RoomsSearchPage() {
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false)
 
-  const availableAreas = useMemo(() => extractAvailableAreas(items), [items])
-  const availableAmenities = useMemo(() => extractAvailableAmenities(items), [items])
-
+  const { availableAreas, availableAmenities } = useCatalogs()
+  const sizes = sizeFilter === 'under20' ? {maxSize:'19.99'} : sizeFilter === '20to30' ? {minSize:'20',maxSize:'30'} : sizeFilter === 'over30' ? {minSize:'30.01'} : {}
+  const key = JSON.stringify([filters, sizeFilter, appliedKeyword, sortOrder])
+  const [cursor, setCursor] = useState({ key, page: 1 })
+  const page = cursor.key === key ? cursor.page : 1
+  const { items, state, reload } = usePublicListings({...filters, ...sizes, q: appliedKeyword,
+    page: String(page), pageSize: '12', sort: sortOrder === 'default' ? undefined : sortOrder })
   const displayedItems = useMemo(
     () =>
       filterAndSortListings(items, {
-        keyword: appliedKeyword,
+
         sizeFilter,
         sortOrder,
       }),
-    [items, appliedKeyword, sizeFilter, sortOrder],
+    [items, sizeFilter, sortOrder],
   )
 
   const selectedAmenityIds = useMemo(
@@ -58,7 +61,7 @@ export function RoomsSearchPage() {
   )
 
   const hasActiveFilter = Boolean(
-    filters.areaId ||
+    filters.roomType || filters.areaId ||
       filters.minRent ||
       filters.maxRent ||
       selectedAmenityIds.length > 0 ||
@@ -400,6 +403,11 @@ export function RoomsSearchPage() {
               )
             ) : null}
 
+            {(page > 1 || items.length === 12) && <div className="mt-5 flex items-center justify-center gap-4 text-sm">
+              <button disabled={page === 1} onClick={() => setCursor({key,page:page-1})} className="rounded-xl bg-blue-50 p-3 text-blue-700 disabled:opacity-40">Trang trước</button>
+              <span>Trang {page}</span>
+              <button disabled={items.length < 12} onClick={() => setCursor({key,page:page+1})} className="rounded-xl bg-blue-50 p-3 text-blue-700 disabled:opacity-40">Trang sau</button>
+            </div>}
             {effectiveState === 'empty' ? (
               <div
                 role="status"

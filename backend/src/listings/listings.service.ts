@@ -1,8 +1,9 @@
+import { imageUrl } from './media.controller';
 import { Injectable } from '@nestjs/common';
 import { ApiError } from '../http/api-error';
 import { PrismaService } from '../database/prisma.service';
 import { decryptContact, encryptContact } from './contact-crypto';
-import { assertListingInput, ListingInput } from './listings.dto';
+import { assertListingInput, ListingInput, roomTypes } from './listings.dto';
 import { ListingStatus, Prisma } from '../generated/prisma/client';
 
 type ListingSummary = Pick<Prisma.ListingGetPayload<object>, 'id' | 'ownerId' | 'hidden' | 'available'>;
@@ -13,6 +14,9 @@ export class ListingsService {
   constructor(private readonly prisma: PrismaService) {}
 
   private fail(error: unknown): never {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && ['P2003', 'P2004', 'P2020'].includes(error.code)) {
+      throw new ApiError(400, 'INVALID_LISTING', 'Kiểm tra khu vực, tiện ích và thông tin tin đăng.');
+    }
     if (error instanceof Error && error.message.startsWith('INVALID_')) {
       throw new ApiError(400, error.message, 'Dữ liệu tin đăng không hợp lệ.');
     }
@@ -27,7 +31,7 @@ export class ListingsService {
 
   private async createVersion(tx: Prisma.TransactionClient, listingId: bigint, versionNo: number, data: Record<string, unknown>, status: ListingStatus) {
     const version = await tx.listingVersion.create({ data: {
-      listingId, versionNo, areaId: BigInt(data.areaId as number), title: data.title as string,
+      listingId, versionNo, roomType: data.roomType as string | undefined, areaId: BigInt(data.areaId as number), title: data.title as string,
       description: data.description as string, monthlyRentVnd: BigInt(data.monthlyRentVnd as number),
       sizeM2: new Prisma.Decimal(data.sizeM2 as number), address: data.address as string,
       latitude: data.latitude == null ? null : new Prisma.Decimal(data.latitude as number),
@@ -42,11 +46,37 @@ export class ListingsService {
     return version;
   }
 
-  async create(ownerId: string, input: ListingInput) {
+  async drafts(ownerId: string) {
+    const rows = await this.prisma.listingDraft.findMany({ where: { ownerId }, orderBy: { updatedAt: 'desc' } });
+    return rows.map(row => ({ id: String(row.id), updatedAt: row.updatedAt, input: JSON.parse(decryptContact(row.ciphertext)) }));
+  }
+
+  async saveDraft(ownerId: string, input: ListingInput, id?: string) {
+    try {
+      assertListingInput(input);
+      const ciphertext = encryptContact(JSON.stringify(input));
+      if (!id) {
+        const row = await this.prisma.listingDraft.create({ data: { ownerId, ciphertext } });
+        return { id: String(row.id) };
+      }
+      const result = await this.prisma.listingDraft.updateMany({ where: { id: BigInt(id), ownerId }, data: { ciphertext } });
+      if (!result.count) throw new ApiError(404, 'DRAFT_NOT_FOUND', 'Không tìm thấy bản nháp.');
+      return { id };
+    } catch (error) { this.fail(error); }
+  }
+
+  async deleteDraft(ownerId: string, id: string, tx: Prisma.TransactionClient = this.prisma) {
+    const result = await tx.listingDraft.deleteMany({ where: { id: BigInt(id), ownerId } });
+    if (!result.count) throw new ApiError(404, 'DRAFT_NOT_FOUND', 'Không tìm thấy bản nháp.');
+    return { id };
+  }
+
+  async create(ownerId: string, input: ListingInput, draftId?: string) {
     try {
       assertListingInput(input, true);
       const encrypted = encryptContact(input.contact!);
       const result = await this.prisma.$transaction(async (tx) => {
+        if (draftId) await this.deleteDraft(ownerId, draftId, tx);
         const listing = await tx.listing.create({ data: { ownerId } });
         const version = await this.createVersion(tx, listing.id, 1, { ...input, contactEncrypted: encrypted }, ListingStatus.pending_review);
         return { listing, version };
@@ -67,7 +97,7 @@ export class ListingsService {
         const current = listing.versions[0];
         if (!current) throw new ApiError(409, 'LISTING_VERSION_MISSING', 'Tin đăng chưa có phiên bản.');
         const data: Record<string, unknown> = {
-          areaId: input.areaId ?? Number(current.areaId), title: input.title ?? current.title,
+          roomType: input.roomType ?? current.roomType, areaId: input.areaId ?? Number(current.areaId), title: input.title ?? current.title,
           description: input.description ?? current.description, monthlyRentVnd: input.monthlyRentVnd ?? Number(current.monthlyRentVnd),
           sizeM2: input.sizeM2 ?? Number(current.sizeM2), address: input.address ?? current.address,
           latitude: input.latitude === undefined ? (current.latitude === null ? null : Number(current.latitude)) : input.latitude,
@@ -76,14 +106,15 @@ export class ListingsService {
           imageKeys: input.imageKeys ?? current.images.map((image) => image.objectKey),
           amenityIds: input.amenityIds ?? current.amenities.map((amenity) => Number(amenity.amenityId)),
         };
-        const needsReview = current.status === ListingStatus.approved &&
-          (input.monthlyRentVnd !== undefined || input.address !== undefined || input.imageKeys !== undefined || input.contact !== undefined);
+        if ((data.latitude === null) !== (data.longitude === null)) throw new Error('INVALID_COORDINATES');
+        const needsReview = current.status === ListingStatus.rejected || current.status === ListingStatus.approved &&
+          (input.monthlyRentVnd !== undefined || input.address !== undefined || input.imageKeys !== undefined || input.contact !== undefined || data.latitude === null);
         if (needsReview) {
           const version = await this.createVersion(tx, listing.id, current.versionNo + 1, data, ListingStatus.pending_review);
           return { id: id, version: version.versionNo, status: version.status, public: false };
         }
         await tx.listingVersion.update({ where: { id: current.id }, data: {
-          areaId: BigInt(data.areaId as number), title: data.title as string, description: data.description as string,
+          roomType: input.roomType, areaId: BigInt(data.areaId as number), title: data.title as string, description: data.description as string,
           monthlyRentVnd: BigInt(data.monthlyRentVnd as number), sizeM2: new Prisma.Decimal(data.sizeM2 as number),
           address: data.address as string, latitude: data.latitude == null ? null : new Prisma.Decimal(data.latitude as number),
           longitude: data.longitude == null ? null : new Prisma.Decimal(data.longitude as number), contactEncrypted: data.contactEncrypted as string,
@@ -107,13 +138,27 @@ export class ListingsService {
     return { id, available };
   }
 
+  async reopen(ownerId: string, id: string) {
+    const result = await this.prisma.listing.updateMany({
+      where: { id: BigInt(id), ownerId, adminHidden: false }, data: { hidden: false },
+    });
+    if (!result.count) throw new ApiError(404, 'LISTING_NOT_FOUND', 'Không có tin có thể mở lại.');
+    return { id, hidden: false };
+  }
+
   async hide(ownerId: string, id: string) {
     const result = await this.prisma.listing.updateMany({ where: { id: BigInt(id), ownerId }, data: { hidden: true } });
     if (!result.count) throw new ApiError(404, 'LISTING_NOT_FOUND', 'Không tìm thấy tin đăng.');
     return { id, hidden: true };
   }
 
-  async publicList(query: { areaId?: string | string[]; minRent?: string | string[]; maxRent?: string | string[]; minPrice?: string | string[]; maxPrice?: string | string[]; amenityIds?: string | string[] }) {
+  async catalog(kind: 'area' | 'amenity') {
+    const orderBy = { name: 'asc' as const };
+    const rows = kind === 'area' ? await this.prisma.area.findMany({ orderBy }) : await this.prisma.amenity.findMany({ orderBy });
+    return rows.map(row => ({ ...row, id: String(row.id) }));
+  }
+
+  async publicList(query: Record<string, string | string[] | undefined>) {
     const one = (value?: string | string[]) => {
       if (Array.isArray(value)) {
         if (value.length !== 1) throw new ApiError(400, 'INVALID_FILTER', 'Bộ lọc không hợp lệ.');
@@ -141,7 +186,34 @@ export class ListingsService {
     const rawAmenities = query.amenityIds === undefined ? [] : Array.isArray(query.amenityIds) ? query.amenityIds : [query.amenityIds];
     const amenities = [...new Set(rawAmenities.flatMap((item) => item.split(',')))].map((id) => parse(id));
     if (amenities.some((id) => id === null)) throw new ApiError(400, 'INVALID_FILTER', 'Bộ lọc tiện ích không hợp lệ.');
-    const rows = await this.prisma.$queryRaw<Array<{ listing_id: bigint }>>`SELECT listing_id FROM search_rooms(${areaId}, ${minPrice}, ${maxPrice}, ${amenities as bigint[]})`;
+    const invalid = (): never => { throw new ApiError(400, 'INVALID_FILTER', 'Bộ lọc không hợp lệ.'); };
+    const q = one(query.q)?.trim() ?? '';
+    const type = one(query.roomType);
+    const sort = one(query.sort) ?? 'price_asc';
+    const page = Number(parse(one(query.page)) ?? 1);
+    const limit = Number(parse(one(query.pageSize)) ?? 25);
+    if (page > 100000 || limit > 100 || q.length > 150 || (type !== undefined && !roomTypes.includes(type))) invalid();
+    const order = sort === 'newest' ? Prisma.sql`r.listing_id DESC`
+      : sort === 'price_desc' ? Prisma.sql`r.monthly_rent_vnd DESC, r.listing_id`
+      : sort === 'price_asc' ? Prisma.sql`r.monthly_rent_vnd, r.listing_id` : invalid();
+    const numeric = (value: string) => /^-?\d+(\.\d+)?$/.test(value) && Number.isFinite(+value) ? +value : invalid();
+    const min = numeric(one(query.minSize) ?? '0');
+    const max = numeric(one(query.maxSize) ?? '100000000');
+    if (min < 0 || max < min) invalid();
+    const bounds = one(query.bounds)?.split(',').map(numeric);
+    let map = Prisma.empty;
+    if (bounds) {
+      const [west, south, east, north] = bounds;
+      if (bounds.length !== 4 || west < -180 || east > 180 || south < -90 || north > 90 || west > east || south > north) invalid();
+      map = Prisma.sql`AND r.longitude BETWEEN ${west} AND ${east} AND r.latitude BETWEEN ${south} AND ${north}`;
+    }
+    const rows = await this.prisma.$queryRaw<Array<{ listing_id: bigint }>>`
+      SELECT r.listing_id FROM search_rooms(${areaId}, ${minPrice}, ${maxPrice}, ${amenities as bigint[]}) r
+      JOIN listing_versions v ON v.id=r.version_id JOIN areas a ON a.id=v.area_id
+      WHERE r.size_m2 BETWEEN ${min} AND ${max}
+        AND strpos(lower(concat_ws(' ', v.title,v.description,v.address,a.name)),lower(${q}::text)) > 0
+        ${type ? Prisma.sql`AND v.room_type=${type}` : Prisma.empty} ${map}
+      ORDER BY ${order} LIMIT ${limit} OFFSET ${(page - 1) * limit}`;
     const results = await Promise.all(rows.map(async ({ listing_id }) => {
       try {
         return await this.publicDetail(listing_id.toString());
@@ -199,13 +271,20 @@ export class ListingsService {
     return result;
   }
 
-  async contact(id: string) {
+  async contacts(studentId: string) {
+    const rows = await this.prisma.contactLog.findMany({ where: { studentId }, orderBy: { viewedAt: 'desc' } });
+    return rows.map(row => ({ listingId: String(row.listingId), viewedAt: row.viewedAt }));
+  }
+
+  async contact(id: string, studentId: string) {
     try {
       const [row] = await this.prisma.$queryRaw<Array<{ contact_encrypted: string }>>`
         SELECT v.contact_encrypted FROM search_rooms() visible
         JOIN listing_versions v ON v.id=visible.version_id WHERE visible.listing_id=${BigInt(id)}`;
       if (!row) throw new ApiError(404, 'LISTING_NOT_FOUND', 'Không tìm thấy tin đăng.');
-      return { contact: decryptContact(row.contact_encrypted) };
+      const contact = decryptContact(row.contact_encrypted);
+      await this.prisma.contactLog.create({ data: { studentId, listingId: BigInt(id) } });
+      return { contact };
     } catch (error) { this.fail(error); }
   }
 
@@ -249,8 +328,38 @@ export class ListingsService {
     return this.serialize(listing, listing.versions[0], true);
   }
 
+  async ownListings(ownerId: string) {
+    const rows = await this.prisma.listing.findMany({
+      where: { ownerId },
+      orderBy: { id: 'desc' },
+      include: {
+        versions: {
+          orderBy: { versionNo: 'desc' }, take: 1,
+          include: {
+            area: true, images: { orderBy: { position: 'asc' } },
+            amenities: { include: { amenity: true } },
+            logs: { orderBy: { decidedAt: 'desc' }, take: 1 },
+          },
+        },
+      },
+    });
+    return rows.flatMap((listing) => {
+      const version = listing.versions[0];
+      if (!version) return [];
+      return [{
+        ...this.serialize(listing, version, false),
+        decidedAt: version.logs[0]?.decidedAt,
+        rejectionReason: version.status === ListingStatus.rejected ? version.logs[0]?.reason : undefined,
+      }];
+    });
+  }
+
   async pending() {
-    return this.prisma.listingVersion.findMany({ where: { status: ListingStatus.pending_review }, orderBy: { submittedAt: 'asc' }, include: { listing: true, area: true, images: { orderBy: { position: 'asc' } }, amenities: { include: { amenity: true } } } }).then((rows) => rows.map((version) => this.serialize(version.listing, version, false)));
+    return this.prisma.listingVersion.findMany({ where: { status: ListingStatus.pending_review }, orderBy: { submittedAt: 'asc' }, include: { listing: true, area: true, images: { orderBy: { position: 'asc' } }, amenities: { include: { amenity: true } } } }).then((rows) => rows.map((version) => ({
+      ...this.serialize(version.listing, version, false),
+      versionId: version.id.toString(),
+      submittedAt: version.submittedAt?.toISOString(),
+    })));
   }
 
   async moderate(adminId: string, id: string, decision: 'approved' | 'rejected', reason?: string) {
@@ -272,11 +381,12 @@ export class ListingsService {
     return {
       id: listing.id.toString(), ownerId: includeContact ? listing.ownerId : undefined,
       version: version.versionNo, status: version.status, hidden: listing.hidden,
-      available: listing.available, title: version.title, description: version.description,
+      roomType: version.roomType, available: listing.available, title: version.title, description: version.description,
       area: { id: version.area.id.toString(), code: version.area.code, name: version.area.name },
       monthlyRentVnd: version.monthlyRentVnd.toString(), sizeM2: version.sizeM2.toString(), address: version.address,
       latitude: version.latitude?.toString() ?? null, longitude: version.longitude?.toString() ?? null,
-      images: version.images.map((image) => image.objectKey),
+      images: version.images.map((image) => imageUrl(image.objectKey)),
+      imageKeys: includeContact ? version.images.map(image => image.objectKey) : undefined,
       amenities: version.amenities.map((item) => ({ id: item.amenity.id.toString(), code: item.amenity.code, name: item.amenity.name })),
       contact: includeContact ? decryptContact(version.contactEncrypted) : undefined,
     };

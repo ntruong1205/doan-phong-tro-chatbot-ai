@@ -21,14 +21,14 @@ const ANALYTICS_GROUPS = [
   {
     id: 'rent_distribution',
     title: 'Mức giá thuê phòng',
-    subtitle: 'Giá thuê tháng trung bình của các tin công khai được đăng trong kỳ.',
-    unitLabel: 'Đồng/tháng',
+    subtitle: 'Số phòng công khai theo khoảng giá thuê tháng (triệu đồng).',
+    unitLabel: 'Phòng',
     color: '#0F766E',
   },
   {
     id: 'saves_contacts',
     title: 'Lượt lưu phòng và liên hệ chủ trọ',
-    subtitle: 'Mức độ quan tâm qua lượt lưu tin (xanh) và yêu cầu liên hệ (ngọc).',
+    subtitle: 'Mức độ quan tâm qua lượt lưu tin (xanh) và lượt xem hoặc yêu cầu liên hệ (ngọc).',
     unitLabel: 'Lượt lưu',
     secondaryLabel: 'Liên hệ',
     color: '#2457D6',
@@ -80,8 +80,10 @@ function datasetsFor(stats: AdminStats): Record<string, AdminChartDatum[]> {
     status_area: stats.listingCounts.map((row) => ({
       label: `${row.areaName} · ${statusLabels[row.status] ?? row.status}`, value: row.count,
     })),
-    rent_distribution: stats.roomPrices.averageVnd === null ? [] : [{ label: 'Trung bình', value: stats.roomPrices.averageVnd }],
-    saves_contacts: [{ label: 'Trong kỳ', value: stats.interactions.saveCount, secondaryValue: stats.interactions.contactCount }],
+    rent_distribution: ['under2500000','2500000to4000000','over4000000'].map((band, i) => ({
+      label: ['Dưới 2,5', '2,5 – 4', 'Trên 4'][i], value: stats.priceDistribution.find(row => row.band === band)?.count ?? 0,
+    })),
+    saves_contacts: [{ label: 'Trong kỳ', value: stats.interactions.saveCount, secondaryValue: stats.interactions.contactCount + stats.contactViews }],
     reports: stats.reportCounts.map(({ status, count }) => ({ label: statusLabels[status] ?? status, value: count })),
     moderation_time: stats.reviewTime.averageSeconds === null ? [] : [{ label: 'Trung bình', value: stats.reviewTime.averageSeconds / 3600 }],
     chatbot_usage: stats.chatUsage.status === 'available' ? [{ label: 'Trong kỳ', value: stats.chatUsage.count }] : [],

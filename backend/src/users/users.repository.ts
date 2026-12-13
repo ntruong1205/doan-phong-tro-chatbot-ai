@@ -25,6 +25,22 @@ export class UsersRepository {
     }
   }
 
+  updateProfile(id: string, displayName: string) {
+    return this.database.user.update({ where: { id }, data: { displayName },
+      select: { ...identityFields, displayName: true } });
+  }
+
+  credential(id: string) {
+    return this.database.user.findUnique({ where: { id }, select: { passwordHash: true } });
+  }
+
+  replacePassword(id: string, oldHash: string, passwordHash: string) {
+    return this.database.user.updateMany({
+      where: { id, passwordHash: oldHash, lockedAt: null },
+      data: { passwordHash, sessionVersion: { increment: 1 } },
+    });
+  }
+
   findByEmail(email: string) {
     return this.database.user.findUnique({
       where: { email },
@@ -34,7 +50,7 @@ export class UsersRepository {
 
   findIdentityById(id: string) {
     return this.database.user.findUnique({
-      where: { id }, select: { ...identityFields, lockedAt: true, sessionVersion: true },
+      where: { id }, select: { ...identityFields, displayName: true, lockedAt: true, sessionVersion: true },
     });
   }
 }

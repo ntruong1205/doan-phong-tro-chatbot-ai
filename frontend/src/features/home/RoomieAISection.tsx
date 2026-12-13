@@ -16,7 +16,7 @@ export function RoomieAISection({ onOpenChatbot }: RoomieAISectionProps) {
           <div>
             <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1 text-[11.5px] font-bold uppercase tracking-[0.08em] text-[#93C5FD]">
               <RoomieAILogo tone="soft" size={16} />
-              <span>Roomie AI · Sắp ra mắt</span>
+              <span>Roomie AI · Tìm phòng</span>
             </div>
 
             <h2 className="mt-5 text-[30px] font-extrabold tracking-[-0.03em] leading-[1.16] text-white sm:text-[38px]">

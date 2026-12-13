@@ -17,7 +17,7 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
-import { ApiClientError } from '../../services/apiClient'
+import { ApiClientError, apiRequest } from '../../services/apiClient'
 import { landlordService } from '../../services/landlordService'
 import { ListingStatus } from '../../types/api'
 import type { AmenitySummary, AreaSummary, Listing, ListingInput, ListingPatch, ListingResult } from '../../types/api'
@@ -35,6 +35,7 @@ interface ListingFormStepperProps {
 }
 
 interface LocalPreviewImage {
+  file: File
   id: string
   name: string
   previewUrl: string
@@ -82,7 +83,7 @@ function buildInitialValues(listing?: Listing): FormValues {
     latitude: listing?.latitude !== null && listing?.latitude !== undefined ? Number(listing.latitude) : null,
     longitude: listing?.longitude !== null && listing?.longitude !== undefined ? Number(listing.longitude) : null,
     amenityIds: listing?.amenities?.map((a) => Number(a.id)).filter((n) => Number.isSafeInteger(n) && n > 0) ?? [],
-    existingImageKeys: listing?.images ?? [],
+    existingImageKeys: listing?.imageKeys ?? listing?.images ?? [],
   }
 }
 
@@ -90,8 +91,8 @@ export function ListingFormStepper({
   mode,
   initialListing,
   rejectionReason,
-  availableAreas = [],
-  availableAmenities = [],
+  availableAreas: seedAreas,
+  availableAmenities: seedAmenities,
   listingsListPath,
   previewMode = false,
 }: ListingFormStepperProps) {
@@ -104,6 +105,91 @@ export function ListingFormStepper({
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [submittedResult, setSubmittedResult] = useState<ListingResult | null>(null)
+
+  const [availableAreas, setAreas] = useState(seedAreas ?? [])
+  const [availableAmenities, setAmenities] = useState(seedAmenities ?? [])
+  const [roomType, setRoomType] = useState(initialListing?.roomType ?? '')
+  const [draftId, setDraftId] = useState('')
+  const [drafts, setDrafts] = useState<{ id: string; input: ListingPatch }[]>([])
+  const [notice, setNotice] = useState('')
+  useEffect(() => {
+    if (previewMode || !accessToken) return
+    const controller = new AbortController()
+    const options = { token: accessToken, signal: controller.signal }
+    Promise.all([
+      apiRequest<AreaSummary[]>('/areas', options),
+      apiRequest<AmenitySummary[]>('/amenities', options),
+      mode === 'create' ? apiRequest<typeof drafts>('/listings/drafts', options) : Promise.resolve([]),
+    ]).then(([areas, amenities, items]) => {
+      setAreas(areas)
+      setAmenities(amenities)
+      setDrafts(items)
+    }).catch(() => { if (!controller.signal.aborted) setNotice('Không thể tải danh mục hoặc nháp. Hãy tải lại trang.') })
+    return () => controller.abort()
+  }, [accessToken, mode, previewMode])
+
+  const upload = async () => {
+    const keys = [...values.existingImageKeys]
+    if (keys.length + localImages.length > 20) throw new Error('Tối đa 20 ảnh.')
+    for (const image of localImages) {
+      const body = new FormData()
+      body.append('file', image.file)
+      const result = await apiRequest<{ objectKey: string }>('/media/upload', { token: accessToken, method: 'POST', body })
+      keys.push(result.objectKey)
+      setValues(prev => ({ ...prev, existingImageKeys: [...prev.existingImageKeys, result.objectKey] }))
+      removeLocalImage(image.id)
+    }
+    return keys
+  }
+
+  const loadDraft = (id: string) => {
+    const input = drafts.find(row => row.id === id)?.input ?? {}
+    if (!window.confirm('Thay nội dung đang nhập bằng bản đã chọn?')) return
+    localImages.forEach(img => URL.revokeObjectURL(img.previewUrl))
+    setLocalImages([])
+    setDraftId(id)
+    setValues({ title: input.title ?? '', description: input.description ?? '', contact: input.contact ?? '',
+      areaId: String(input.areaId ?? ''), address: input.address ?? '', monthlyRentVnd: String(input.monthlyRentVnd ?? ''),
+      sizeM2: String(input.sizeM2 ?? ''), latitude: input.latitude ?? null, longitude: input.longitude ?? null,
+      existingImageKeys: input.imageKeys ?? [], amenityIds: input.amenityIds ?? [] })
+    setRoomType(input.roomType ?? '')
+    setStep(1)
+    setErrors({})
+    setNotice('')
+    setSubmitError(null)
+  }
+
+  const saveDraft = async () => {
+    if (!accessToken || submitting) return
+    setSubmitting(true)
+    try {
+      const input: ListingPatch = {
+        roomType: roomType || undefined, title: values.title.trim() || undefined,
+        description: values.description.trim() || undefined, contact: values.contact.trim() || undefined,
+        address: values.address.trim() || undefined, areaId: Number(values.areaId) || undefined,
+        sizeM2: Number(values.sizeM2) || undefined, monthlyRentVnd: Number(values.monthlyRentVnd) || undefined,
+        latitude: values.latitude, longitude: values.longitude, imageKeys: await upload(), amenityIds: values.amenityIds,
+      }
+      const { id } = await apiRequest<{ id: string }>('/listings/drafts' + (draftId ? '/' + draftId : ''),
+        { method: draftId ? 'PATCH' : 'POST', token: accessToken, body: input })
+      setDraftId(id)
+      setDrafts(prev => [{ id, input }, ...prev.filter(row => row.id !== id)])
+      setNotice('Đã lưu nháp trên tài khoản chủ trọ.')
+    } catch (error) { setNotice(error instanceof Error ? error.message : 'Không thể lưu nháp.') }
+    finally { setSubmitting(false) }
+  }
+
+  const deleteDraft = async () => {
+    if (!draftId || !accessToken || !window.confirm('Xóa bản nháp này trên máy chủ?')) return
+    setSubmitting(true)
+    try {
+      await apiRequest('/listings/drafts/' + draftId, { method: 'DELETE', token: accessToken })
+      setDrafts(prev => prev.filter(row => row.id !== draftId))
+      setDraftId('')
+      setNotice('Đã xóa bản nháp. Nội dung biểu mẫu vẫn được giữ.')
+    } catch { setNotice('Không thể xóa nháp.') }
+    finally { setSubmitting(false) }
+  }
 
   const stepperTopRef = useRef<HTMLElement | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -155,6 +241,7 @@ export function ListingFormStepper({
       if (!values.areaId.trim() || !Number.isSafeInteger(areaIdNum) || areaIdNum <= 0) {
         nextErrors.areaId = 'Vui lòng chọn hoặc nhập mã khu vực hợp lệ (>= 1).'
       }
+      if (values.latitude === null || values.longitude === null) nextErrors.address = 'Hãy chọn vị trí trên bản đồ để gửi duyệt.'
       if (!values.address.trim()) {
         nextErrors.address = 'Vui lòng nhập địa chỉ chi tiết.'
       }
@@ -191,7 +278,7 @@ export function ListingFormStepper({
       if (!file.type.startsWith('image/')) continue
       next.push({
         id: `${file.name}-${file.size}-${Math.random().toString(36).slice(2, 8)}`,
-        name: file.name,
+        name: file.name, file,
         previewUrl: URL.createObjectURL(file),
       })
     }
@@ -275,6 +362,7 @@ export function ListingFormStepper({
 
     setSubmitting(true)
     try {
+      const keys = await upload()
       if (mode === 'create') {
         const payload: ListingInput = {
           areaId: Number(values.areaId),
@@ -286,7 +374,7 @@ export function ListingFormStepper({
           latitude: values.latitude,
           longitude: values.longitude,
           contact: values.contact.trim(),
-          imageKeys: values.existingImageKeys,
+          imageKeys: keys, roomType: roomType || undefined, draftId: draftId || undefined,
           amenityIds: values.amenityIds,
         }
         const result = await landlordService.createListing(accessToken, payload)
@@ -315,8 +403,9 @@ export function ListingFormStepper({
         if (values.contact.trim() !== (initialListing.contact ?? '')) {
           patch.contact = values.contact.trim()
         }
-        if (JSON.stringify(values.existingImageKeys) !== JSON.stringify(initialListing.images)) {
-          patch.imageKeys = values.existingImageKeys
+        if (roomType && roomType !== initialListing.roomType) patch.roomType = roomType
+        if (JSON.stringify(keys) !== JSON.stringify(initialListing.imageKeys ?? initialListing.images)) {
+          patch.imageKeys = keys
         }
         const origAmenities = initialListing.amenities?.map((a) => Number(a.id)) ?? []
         if (JSON.stringify(values.amenityIds) !== JSON.stringify(origAmenities)) {
@@ -468,9 +557,27 @@ export function ListingFormStepper({
       {/* Form Body */}
       <div className="rounded-[18px] border border-[#E2E8F0]/75 bg-white p-6 shadow-[0_2px_12px_rgba(15,23,42,0.03)] sm:p-7">
         {/* Step 1: Thông tin cơ bản */}
+        {mode === 'create' && !previewMode && (
+          <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl bg-blue-50 p-3 text-sm">
+            <select aria-label="Bản nháp" disabled={submitting} value={draftId} onChange={event => loadDraft(event.target.value)} className="max-w-56 rounded-lg bg-white p-2">
+              <option value="">Tin mới</option>
+              {drafts.map(row => <option key={row.id} value={row.id}>{row.input.title || 'Nháp #' + row.id}</option>)}
+            </select>
+            <button type="button" disabled={submitting} className="font-semibold text-blue-700" onClick={saveDraft}>Lưu nháp</button>
+            {draftId && <button type="button" disabled={submitting} className="text-red-700" onClick={deleteDraft}>Xóa nháp</button>}
+            <span role="status">{notice}</span>
+          </div>
+        )}
         {step === 1 ? (
           <div className="space-y-5">
             <h2 className="text-[18px] font-bold text-[#0F172A]">Bước 1: Thông tin cơ bản</h2>
+            <label className="block text-sm font-medium">Loại phòng
+              <select value={roomType} className="mt-2 block w-full rounded-xl border border-slate-200 p-3" onChange={e => setRoomType(e.target.value)}>
+                <option value="" disabled>Chọn loại phòng</option>
+                <option value="room">Phòng trọ sinh viên</option><option value="studio">Studio</option>
+                <option value="apartment">Chung cư mini</option><option value="shared">Phòng ở ghép</option>
+              </select>
+            </label>
 
             <div>
               <label htmlFor="listing-title" className="block text-[13px] font-semibold text-[#0F172A]">
@@ -633,7 +740,7 @@ export function ListingFormStepper({
                       className="mt-1.5 h-11 w-full rounded-[12px] border border-[#E2E8F0] bg-[#F8FAFC] px-4 text-[14px] text-[#0F172A] focus:border-[#2457D6] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2457D6]/20"
                     />
                     <p className="mt-1.5 text-[12px] text-[#64748B]">
-                      Danh mục chọn khu vực đang hoàn thiện. Bạn có thể nhập mã khu vực nguyên dương nếu đã có.
+                      Chưa tải được danh mục. Bạn có thể nhập mã khu vực đã biết.
                     </p>
                   </>
                 )}
@@ -747,7 +854,7 @@ export function ListingFormStepper({
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/webp"
                   multiple
                   onChange={(e) => appendFiles(e.target.files)}
                   className="hidden"
@@ -764,7 +871,7 @@ export function ListingFormStepper({
               {localImages.length > 0 ? (
                 <div className="mt-4 space-y-2.5">
                   <p className="rounded-[10px] bg-[#FEF3C7] px-3.5 py-2.5 text-[12.5px] text-[#92400E]">
-                    Chức năng tải tệp ảnh lên máy chủ lưu trữ hiện chưa khả dụng. Các ảnh bên dưới chỉ dùng để xem trước trên trình duyệt.
+                    Ảnh tải lên khi lưu nháp hoặc gửi tin. Dùng JPEG, PNG hoặc WebP, tối đa 5 MiB mỗi ảnh.
                   </p>
                   <div className="grid gap-3 sm:grid-cols-3">
                     {localImages.map((img, index) => (

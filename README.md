@@ -2,6 +2,11 @@
 
 Repository lưu trữ hồ sơ dự án, quy trình phát triển và mã nguồn của nhóm thực hiện đồ án **Website phòng trọ sinh viên tích hợp chatbot AI**.
 
+## Chạy Roomie trên máy phát triển
+
+Xem [hướng dẫn backend và Laragon](backend/ROOMIE.md) và [hợp đồng OpenAPI](backend/openapi.yaml).
+Trên máy Windows đã cấu hình, chạy `Roomie.cmd` từ thư mục gốc dự án.
+
 ## Chạy API tài khoản KAN-73
 
 Chuẩn bị Node.js 24, npm và PostgreSQL. Tạo hai database riêng cho phát triển và kiểm thử. Trên PowerShell, ở thư mục repo:

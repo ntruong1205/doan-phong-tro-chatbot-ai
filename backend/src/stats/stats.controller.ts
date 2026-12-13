@@ -4,7 +4,7 @@ import { Roles } from '../auth/roles.decorator';
 import { StatsQueryDto } from './stats.dto';
 import { StatsService } from './stats.service';
 
-@Controller('admin/stats')
+@Controller(['admin/stats', 'admin/analytics'])
 @Roles(Role.Admin)
 export class StatsController {
   constructor(private readonly stats: StatsService) {}

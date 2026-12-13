@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { Flag, Search } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import {
@@ -6,12 +5,15 @@ import {
   PortalPageHeader,
   PortalStatusBlock,
 } from '../../components/student/PortalPrimitives'
+import { usePortalRows } from '../../hooks/usePortalRows'
 import type { PortalBlockState } from '../../components/student/PortalPrimitives'
 
 type ReportStatus = 'new' | 'processing' | 'resolved'
 
 interface StudentReportRecord {
   id: string
+  targetId: string
+  targetType: string
   targetTitle: string
   reason: string
   description: string
@@ -32,8 +34,7 @@ const REPORT_STATUS_LEGEND = [
 ] as const
 
 export function StudentReportsPage() {
-  const [loadState] = useState<PortalBlockState | 'ready'>('unavailable')
-  const [reports] = useState<StudentReportRecord[]>([])
+  const { loadState, rows: reports } = usePortalRows<StudentReportRecord>('/reports/mine')
 
   const effectiveState: PortalBlockState | 'ready' =
     loadState === 'ready' && reports.length === 0 ? 'empty' : loadState
@@ -67,14 +68,14 @@ export function StudentReportsPage() {
               return (
                 <div key={report.id} className="py-4 first:pt-0 last:pb-0">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-[15.5px] font-bold text-[#0F172A]">{report.targetTitle}</h3>
+                    <h3 className="text-[15.5px] font-bold text-[#0F172A]">{report.targetTitle || (report.targetType === 'listing' ? 'Tin #' : 'Đánh giá #') + report.targetId}</h3>
                     <span className={`rounded-full px-3 py-0.5 text-[12px] font-bold ${badge.className}`}>
                       {badge.label}
                     </span>
                   </div>
                   <p className="mt-1 text-[13px] font-semibold text-[#475569]">{report.reason}</p>
                   <p className="mt-1.5 text-[14px] text-[#64748B]">{report.description}</p>
-                  <p className="mt-2 text-[12px] text-[#94A3B8]">Gửi ngày {report.createdAt}</p>
+                  <p className="mt-2 text-[12px] text-[#94A3B8]">Gửi ngày {new Date(report.createdAt).toLocaleString('vi-VN')}</p>
                 </div>
               )
             })}
@@ -99,22 +100,6 @@ export function StudentReportsPage() {
         />
       ) : null}
 
-      {effectiveState === 'unavailable' ? (
-        <PortalStatusBlock
-          state="unavailable"
-          title="Chức năng theo dõi báo cáo đang được hoàn thiện"
-          description="Khi tính năng tiếp nhận phản ánh sẵn sàng, toàn bộ trạng thái xử lý báo cáo của bạn sẽ hiển thị tại đây."
-          action={
-            <Link
-              to="/rooms"
-              className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-[#2457D6] px-5 text-[13.5px] font-semibold text-white hover:bg-[#1D46B3]"
-            >
-              <Search className="h-4 w-4" />
-              <span>Khám phá phòng</span>
-            </Link>
-          }
-        />
-      ) : null}
 
       {effectiveState === 'error' ? (
         <PortalStatusBlock

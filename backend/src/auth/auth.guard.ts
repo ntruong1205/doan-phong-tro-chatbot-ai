@@ -44,7 +44,7 @@ export class AuthGuard implements CanActivate {
     if (!identity || identity.lockedAt || identity.sessionVersion !== (claims.sessionVersion ?? 0)) {
       throw this.unauthenticated();
     }
-    request.user = { id: identity.id, role: identity.role };
+    request.user = { id: identity.id, role: identity.role, ...(identity.displayName ? { displayName: identity.displayName } : {}) };
     return true;
   }
 

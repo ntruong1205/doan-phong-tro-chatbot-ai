@@ -44,6 +44,7 @@ export function parseListingSearchParams(searchParams: URLSearchParams): Listing
     : []
 
   return {
+    roomType: searchParams.get("roomType") || undefined,
     areaId,
     minRent,
     maxRent,
@@ -53,6 +54,7 @@ export function parseListingSearchParams(searchParams: URLSearchParams): Listing
 
 export function buildListingUrlSearchParams(filters: ListingSearchParams): URLSearchParams {
   const params = new URLSearchParams()
+  if (filters.roomType) params.set('roomType', filters.roomType)
   if (filters.areaId) params.set('areaId', filters.areaId)
   if (filters.minRent) params.set('minRent', filters.minRent)
   if (filters.maxRent) params.set('maxRent', filters.maxRent)

@@ -1,3 +1,4 @@
+import { imageUrl } from '../listings/media.controller';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { ApiError } from '../http/api-error';
@@ -20,7 +21,7 @@ function serializeReport(report: ViolationReport, title?: string) {
   return {
     id: report.id.toString(), targetType: report.reviewId ? 'review' : 'listing',
     targetId: (report.reviewId ?? report.listingId)!.toString(), targetTitle: title ?? '',
-    reason: report.reason, status: report.status, createdAt: report.createdAt, updatedAt: report.updatedAt,
+    description: report.description ?? undefined, reason: report.reason, status: report.status, createdAt: report.createdAt, updatedAt: report.updatedAt,
   };
 }
 
@@ -28,7 +29,12 @@ function serializeReport(report: ViolationReport, title?: string) {
 export class ViolationsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  createReport(reporterId: string, targetType: CreateReportDto['targetType'], targetId: bigint, reason: string) {
+  async mine(reporterId: string) {
+    const rows = await this.prisma.violationReport.findMany({ where: { reporterId }, orderBy });
+    return rows.map(row => ({ ...serializeReport(row), status: row.status === 'in_progress' ? 'processing' : row.status }));
+  }
+
+  createReport(reporterId: string, targetType: CreateReportDto['targetType'], targetId: bigint, reason: string, description?: string) {
     return this.prisma.$transaction(async (tx) => {
       let listingId = targetId;
       if (targetType === 'review') {
@@ -43,7 +49,7 @@ export class ViolationsService {
         if (!rows.length) throw new ApiError(404, 'REVIEW_NOT_FOUND', 'Không tìm thấy đánh giá công khai.');
       }
       const report = await tx.violationReport.create({
-        data: { reporterId, reason, ...(targetType === 'review' ? { reviewId: targetId } : { listingId }) },
+        data: { reporterId, reason, description, ...(targetType === 'review' ? { reviewId: targetId } : { listingId }) },
         include: reportDetails,
       });
       return serializeReport(report, (report.listing ?? report.review?.listing)?.versions[0]?.title);
@@ -119,7 +125,7 @@ export class ViolationsService {
         area: { id: version.area.id.toString(), code: version.area.code, name: version.area.name },
         monthlyRentVnd: version.monthlyRentVnd.toString(), sizeM2: version.sizeM2.toString(), address: version.address,
         latitude: version.latitude?.toString() ?? null, longitude: version.longitude?.toString() ?? null,
-        images: version.images.map((image) => image.objectKey),
+        images: version.images.map((image) => imageUrl(image.objectKey)),
       };
     }) };
   }
@@ -156,7 +162,7 @@ export class ViolationsService {
 
   hideListing(actorId: string, listingId: bigint, reason: string) {
     return this.prisma.$transaction(async (tx) => {
-      const update = await tx.listing.updateMany({ where: { id: listingId }, data: { hidden: true } });
+      const update = await tx.listing.updateMany({ where: { id: listingId }, data: { hidden: true, adminHidden: true } });
       if (!update.count) throw new ApiError(404, 'LISTING_NOT_FOUND', 'Không tìm thấy tin đăng.');
       const id = listingId.toString();
       await tx.handlingLog.create({ data: { actorId, action: 'hide_listing', targetType: 'listing', targetId: id, reason } });

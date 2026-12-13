@@ -46,7 +46,7 @@ describe('KAN-12 admin statistics', () => {
     expect(response.body.reviewTime).toEqual({ sampleSize: 2, averageSeconds: 7200 });
     expect(response.body.interactions).toEqual({ saveCount: 2, contactCount: 1 });
     expect(response.body.reportCounts).toContainEqual({ status: 'new', count: 1 });
-    expect(response.body.chatUsage).toEqual({ status: 'unavailable', count: null });
+    expect(response.body.chatUsage).toEqual({ status: 'available', count: 0 });
 
     const empty = await api.get(path).query({ from: '2030-01-04T00:00:00Z', to: '2030-01-05T00:00:00Z' }).set(auth('admin')).expect(200);
     expect(empty.body.roomPrices).toEqual({ sampleSize: 0, averageVnd: null });

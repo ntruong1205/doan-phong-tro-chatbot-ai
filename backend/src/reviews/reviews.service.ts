@@ -43,6 +43,23 @@ export class ReviewsService {
     }
   }
 
+  async mine(studentId: string) {
+    const rows = await this.prisma.review.findMany({ where: { studentId }, orderBy: { id: 'desc' } });
+    return rows.map(row => ({ ...publicReview(row), hidden: !!row.hiddenAt }));
+  }
+
+  edit(studentId: string, listingId: bigint, input: CreateReviewDto) {
+    return this.prisma.$transaction(async tx => {
+      await requirePublicListing(tx, listingId, true);
+      const [row] = await tx.review.updateManyAndReturn({
+        where: { studentId, listingId, hiddenAt: null },
+        data: { rating: input.rating, comment: input.comment },
+      });
+      if (!row) throw new ApiError(404, 'REVIEW_NOT_FOUND', 'Không có đánh giá có thể sửa.');
+      return publicReview(row);
+    });
+  }
+
   hide(actorId: string, id: bigint, reason: string) {
     return this.prisma.$transaction(async (tx) => {
       const changed = await tx.review.updateMany({ where: { id, hiddenAt: null }, data: { hiddenAt: new Date() } });

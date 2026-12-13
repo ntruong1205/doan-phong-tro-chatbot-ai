@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Header, HttpCode, Post } from '@nestjs/common';
+import { ProfileDto, PasswordDto } from './profile.dto';
+import { Patch, Body, Controller, Get, Header, HttpCode, Post } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { CurrentUser } from './current-user.decorator';
 import { LoginDto } from './login.dto';
@@ -22,6 +23,16 @@ export class AuthController {
   @Header('Cache-Control', 'no-store')
   login(@Body() input: LoginDto) {
     return this.auth.login(input);
+  }
+
+  @Patch('me')
+  update(@CurrentUser() user: AuthenticatedUser, @Body() body: ProfileDto) {
+    return this.auth.updateProfile(user.id, body.displayName);
+  }
+
+  @Patch('me/password')
+  password(@CurrentUser() user: AuthenticatedUser, @Body() body: PasswordDto) {
+    return this.auth.changePassword(user.id, body.currentPassword, body.newPassword);
   }
 
   @Get('me')

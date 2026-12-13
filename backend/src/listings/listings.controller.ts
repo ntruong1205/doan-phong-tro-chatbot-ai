@@ -8,7 +8,7 @@ import { ApiError } from '../http/api-error';
 import type { ListingInput, ModerationInput } from './listings.dto';
 import { ListingsService } from './listings.service';
 
-const listingFields = ['areaId','title','description','monthlyRentVnd','sizeM2','address','latitude','longitude','contact','imageKeys','amenityIds'];
+const listingFields = ['roomType','areaId','title','description','monthlyRentVnd','sizeM2','address','latitude','longitude','contact','imageKeys','amenityIds'];
 function objectBody(body: unknown, fields: string[]): Record<string, unknown> {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new ApiError(400, 'VALIDATION_ERROR', 'Dữ liệu gửi lên không hợp lệ.');
   const extra = Object.keys(body).filter((key) => !fields.includes(key));
@@ -17,7 +17,7 @@ function objectBody(body: unknown, fields: string[]): Record<string, unknown> {
   return body as Record<string, unknown>;
 }
 function idValue(id: string): string {
-  if (!/^\d+$/.test(id) || BigInt(id) <= 0n) throw new ApiError(400, 'INVALID_ID', 'Mã tin không hợp lệ.');
+  if (!/^[1-9]\d{0,18}$/.test(id) || BigInt(id) > 9223372036854775807n) throw new ApiError(400, 'INVALID_ID', 'Mã tin không hợp lệ.');
   return id;
 }
 
@@ -27,8 +27,36 @@ export class ListingsController {
 
   @Public()
   @Get()
-  list(@Query() query: { areaId?: string | string[]; minRent?: string | string[]; maxRent?: string | string[]; minPrice?: string | string[]; maxPrice?: string | string[]; amenityIds?: string | string[] }) {
+  list(@Query() query: Record<string, string | string[] | undefined>) {
     return this.listings.publicList(query);
+  }
+
+  @Roles(Role.Landlord)
+  @Get('mine')
+  ownListings(@CurrentUser() user: AuthenticatedUser) {
+    return this.listings.ownListings(user.id);
+  }
+
+  @Roles(Role.Landlord)
+  @Get('drafts')
+  drafts(@CurrentUser() user: AuthenticatedUser) { return this.listings.drafts(user.id); }
+
+  @Roles(Role.Landlord)
+  @Post('drafts')
+  draft(@CurrentUser() user: AuthenticatedUser, @Body() body: ListingInput) {
+    return this.listings.saveDraft(user.id, objectBody(body, listingFields));
+  }
+
+  @Roles(Role.Landlord)
+  @Patch('drafts/:id')
+  patchDraft(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: ListingInput) {
+    return this.listings.saveDraft(user.id, objectBody(body, listingFields), idValue(id));
+  }
+
+  @Roles(Role.Landlord)
+  @Delete('drafts/:id')
+  deleteDraft(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.listings.deleteDraft(user.id, idValue(id));
   }
 
   @Public()
@@ -38,7 +66,9 @@ export class ListingsController {
   @Roles(Role.Landlord)
   @Post()
   create(@CurrentUser() user: AuthenticatedUser, @Body() body: ListingInput) {
-    return this.listings.create(user.id, objectBody(body, listingFields) as ListingInput);
+    const { draftId, ...input } = objectBody(body, [...listingFields, 'draftId']);
+    if (draftId !== undefined && typeof draftId !== 'string') throw new ApiError(400, 'INVALID_ID', 'Mã nháp không hợp lệ.');
+    return this.listings.create(user.id, input, draftId === undefined ? undefined : idValue(draftId));
   }
 
   @Roles(Role.Landlord)
@@ -49,6 +79,12 @@ export class ListingsController {
   @Patch(':id')
   update(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: ListingInput) {
     return this.listings.update(user.id, idValue(id), objectBody(body, listingFields) as ListingInput);
+  }
+
+  @Roles(Role.Landlord)
+  @Post(':id/reopen')
+  reopen(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.listings.reopen(user.id, idValue(id));
   }
 
   @Roles(Role.Landlord)
@@ -84,8 +120,26 @@ export class ListingsController {
 export class ListingDiscoveryController {
   constructor(private readonly listings: ListingsService) {}
 
+  @Public()
+  @Get('areas')
+  areas() { return this.listings.catalog('area'); }
+
+  @Public()
+  @Get('amenities')
+  amenities() { return this.listings.catalog('amenity'); }
+
   @Roles(Role.Student)
-  @Get('me/favorites')
+  @Get('contacts/mine')
+  contacts(@CurrentUser() user: AuthenticatedUser) { return this.listings.contacts(user.id); }
+
+  @Roles(Role.Student)
+  @Post('favorites/:id')
+  favorite(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.listings.saveFavorite(user.id, idValue(id));
+  }
+
+  @Roles(Role.Student)
+  @Get(['me/favorites', 'favorites'])
   favorites(@CurrentUser() user: AuthenticatedUser) { return this.listings.favorites(user.id); }
 
   @Roles(Role.Student)
@@ -93,12 +147,12 @@ export class ListingDiscoveryController {
   saveFavorite(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) { return this.listings.saveFavorite(user.id, idValue(id)); }
 
   @Roles(Role.Student)
-  @Delete('listings/:id/favorite')
+  @Delete(['listings/:id/favorite', 'favorites/:id'])
   removeFavorite(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) { return this.listings.removeFavorite(user.id, idValue(id)); }
 
   @Roles(Role.Student)
   @Get('listings/:id/contact')
-  contact(@Param('id') id: string) { return this.listings.contact(idValue(id)); }
+  contact(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) { return this.listings.contact(idValue(id), user.id); }
 
   @Roles(Role.Student)
   @Post('listings/:id/contact-requests')

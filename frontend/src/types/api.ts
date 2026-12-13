@@ -28,6 +28,7 @@ export const ListingStatus = {
 export type ListingStatus = (typeof ListingStatus)[keyof typeof ListingStatus]
 
 export interface User {
+  displayName?: string
   id: string
   role: UserRole
 }
@@ -63,6 +64,9 @@ export interface AmenitySummary {
 }
 
 export interface Listing {
+  imageKeys?: string[]
+  roomType?: string | null
+  rejectionReason?: string | null
   id: string
   ownerId?: string
   version: number
@@ -83,6 +87,8 @@ export interface Listing {
 }
 
 export interface ListingInput {
+  roomType?: string
+  draftId?: string
   areaId: number
   title: string
   description: string
@@ -106,6 +112,14 @@ export interface ListingResult {
 }
 
 export interface ListingSearchParams {
+  roomType?: string
+  q?: string
+  bounds?: string
+  page?: string
+  pageSize?: string
+  minSize?: string
+  maxSize?: string
+  sort?: string
   areaId?: string
   minRent?: string
   maxRent?: string

@@ -14,8 +14,8 @@ import {
 } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
-import { ApiClientError } from '../../services/apiClient'
-import { chatService, ChatServiceUnavailableError } from '../../services/chatService'
+import { apiRequest, ApiClientError } from '../../services/apiClient'
+import { chatService } from '../../services/chatService'
 import type { ChatConversationSummary, ChatMessage } from '../../types/chat'
 import { UserRole } from '../../types/api'
 import type { Listing } from '../../types/api'
@@ -36,7 +36,7 @@ interface ChatbotWidgetProps {
   onClose: () => void
 }
 
-const SESSION_STORAGE_KEY = 'roomie_chat_session_v1'
+const SESSION_STORAGE_KEY = 'roomie_chat_guest_v2'
 
 function loadSessionMessages(): ChatMessage[] {
   try {
@@ -73,12 +73,17 @@ function formatTimeNow(): string {
   return new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
 }
 
-export function ChatbotWidget({ isOpen, onToggle, onClose }: ChatbotWidgetProps) {
+export function ChatbotWidget(props: ChatbotWidgetProps) {
+  const { user } = useAuth()
+  return <ChatSession key={user?.id ?? 'guest'} {...props} />
+}
+
+function ChatSession({ isOpen, onToggle, onClose }: ChatbotWidgetProps) {
   const { status: authStatus, user, accessToken } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
 
-  const [messages, setMessages] = useState<ChatMessage[]>(() => loadSessionMessages())
+  const [messages, setMessages] = useState<ChatMessage[]>(() => user ? [] : loadSessionMessages())
   const [draft, setDraft] = useState('')
   const [conversationId, setConversationId] = useState<string | null>(null)
   const [isSending, setIsSending] = useState(false)
@@ -114,8 +119,8 @@ export function ChatbotWidget({ isOpen, onToggle, onClose }: ChatbotWidgetProps)
   }, [])
 
   useEffect(() => {
-    saveSessionMessages(messages)
-  }, [messages])
+    if (!user) saveSessionMessages(messages.filter(msg => msg.status !== 'pending'))
+  }, [messages, user])
 
   useEffect(() => {
     if (!isOpen) return undefined
@@ -220,7 +225,7 @@ export function ChatbotWidget({ isOpen, onToggle, onClose }: ChatbotWidgetProps)
     try {
       const response = await chatService.sendMessage(
         { conversationId, message: trimmed },
-        accessToken,
+        user?.role === UserRole.Student ? accessToken : null,
       )
       setConversationId(response.conversationId)
       setMessages((prev) =>
@@ -239,7 +244,6 @@ export function ChatbotWidget({ isOpen, onToggle, onClose }: ChatbotWidgetProps)
       )
     } catch (error: unknown) {
       const isUnavailable =
-        error instanceof ChatServiceUnavailableError ||
         (error instanceof ApiClientError && error.isUnavailable)
       const isRateLimited = error instanceof ApiClientError && error.status === 429
       const isTimeout = error instanceof ApiClientError && error.code === 'REQUEST_TIMEOUT'
@@ -249,8 +253,8 @@ export function ChatbotWidget({ isOpen, onToggle, onClose }: ChatbotWidgetProps)
         : isTimeout
           ? 'Trợ lý phản hồi chậm hơn dự kiến. Bạn có thể bấm Gửi lại hoặc chuyển sang trang Tìm phòng.'
           : isUnavailable
-            ? 'Trợ lý Roomie AI hiện đang được hoàn thiện nên chưa thể trả lời tự động lúc này. Bạn có thể chuyển sang trang Tìm phòng để xem danh sách phòng thực tế.'
-            : 'Kết nối trợ lý đang gặp gián đoạn. Bạn có thể thử gửi lại hoặc chuyển sang trang Tìm phòng để tiếp tục tra cứu.'
+            ? 'Không kết nối được máy chủ Roomie. Vui lòng thử lại.'
+            : error instanceof ApiClientError ? error.message : 'Kết nối trợ lý đang gặp gián đoạn. Bạn có thể thử gửi lại hoặc chuyển sang trang Tìm phòng để tiếp tục tra cứu.'
 
       setMessages((prev) =>
         prev.map((msg) =>
@@ -330,6 +334,7 @@ export function ChatbotWidget({ isOpen, onToggle, onClose }: ChatbotWidgetProps)
     setHistoryOpen(nextOpen)
     if (!nextOpen || !accessToken) return
 
+    setHistoryItems([])
     setHistoryLoading(true)
     setHistoryNotice(null)
     try {
@@ -341,6 +346,24 @@ export function ChatbotWidget({ isOpen, onToggle, onClose }: ChatbotWidgetProps)
           ? error.message
           : 'Lịch sử hội thoại chưa khả dụng vào lúc này.',
       )
+    } finally {
+      setHistoryLoading(false)
+    }
+  }
+
+  const openHistory = async (id: string) => {
+    if (!accessToken || isSending) return
+    setHistoryLoading(true)
+    try {
+      const rows = await chatService.history(id, accessToken)
+      setMessages(rows)
+      setConversationId(id)
+      setHistoryOpen(false)
+      setDraft('')
+      setActionNotice(null)
+    } catch {
+      setHistoryItems([])
+      setHistoryNotice('Không thể tải hội thoại này.')
     } finally {
       setHistoryLoading(false)
     }
@@ -362,13 +385,15 @@ export function ChatbotWidget({ isOpen, onToggle, onClose }: ChatbotWidgetProps)
     setSaveConfirmListing(listing)
   }
 
-  const handleConfirmSaveRoom = () => {
-    if (!saveConfirmListing) return
-    const targetTitle = saveConfirmListing.title
+  const handleConfirmSaveRoom = async () => {
+    if (!saveConfirmListing || !accessToken) return
     setSaveConfirmListing(null)
-    setActionNotice(
-      `Chức năng lưu phòng "${targetTitle}" hiện đang được hoàn thiện và sẽ sớm khả dụng.`,
-    )
+    try {
+      await apiRequest('/favorites/' + saveConfirmListing.id, { method: 'POST', token: accessToken })
+      setActionNotice('Đã lưu phòng ' + saveConfirmListing.title + '.')
+    } catch {
+      setActionNotice('Không thể lưu phòng. Vui lòng thử lại.')
+    }
   }
 
   const handleContactLandlord = (listing: Listing) => {
@@ -380,6 +405,10 @@ export function ChatbotWidget({ isOpen, onToggle, onClose }: ChatbotWidgetProps)
   const handleReportListing = (listing: Listing) => {
     setActionNotice(null)
     if (!requireAuthForAction('gửi báo cáo vi phạm')) return
+    if (user?.role !== UserRole.Student) {
+      setAuthNotice('Chỉ sinh viên mới có thể gửi báo cáo.')
+      return
+    }
     setReportListing(listing)
   }
 
@@ -406,7 +435,7 @@ export function ChatbotWidget({ isOpen, onToggle, onClose }: ChatbotWidgetProps)
                 <div className="flex items-center gap-2">
                   <span className="text-[15px] font-bold tracking-[-0.01em]">Roomie AI</span>
                   <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10.5px] font-semibold text-white">
-                    {chatService.isReady ? 'Sẵn sàng' : 'Sắp ra mắt'}
+                    {user?.role === UserRole.Student ? 'Trò chuyện' : 'Tìm phòng'}
                   </span>
                 </div>
                 <p className="truncate text-[11.5px] text-white/80">
@@ -416,7 +445,7 @@ export function ChatbotWidget({ isOpen, onToggle, onClose }: ChatbotWidgetProps)
             </div>
 
             <div className="flex items-center gap-1">
-              {isAuthenticated ? (
+              {user?.role === UserRole.Student ? (
                 <button
                   type="button"
                   onClick={() => void handleToggleHistory()}
@@ -434,7 +463,7 @@ export function ChatbotWidget({ isOpen, onToggle, onClose }: ChatbotWidgetProps)
               ) : null}
               <button
                 type="button"
-                onClick={handleNewConversation}
+                onClick={handleNewConversation} disabled={isSending || historyLoading}
                 title="Hội thoại mới"
                 aria-label="Bắt đầu hội thoại mới"
                 className="inline-flex h-8 w-8 items-center justify-center rounded-[9px] text-white/80 transition-colors hover:bg-white/15 hover:text-white"
@@ -477,7 +506,7 @@ export function ChatbotWidget({ isOpen, onToggle, onClose }: ChatbotWidgetProps)
                       key={conv.id}
                       className="flex items-center justify-between rounded-[8px] bg-white px-3 py-2 text-[12.5px]"
                     >
-                      <span className="truncate font-medium text-[#0F172A]">{conv.title}</span>
+                      <button type="button" disabled={isSending} onClick={() => void openHistory(conv.id)} className="truncate font-medium text-[#2457D6] hover:underline">{conv.title}</button>
                       <span className="ml-2 shrink-0 text-[11px] text-[#94A3B8]">
                         {conv.updatedAt}
                       </span>
@@ -489,7 +518,7 @@ export function ChatbotWidget({ isOpen, onToggle, onClose }: ChatbotWidgetProps)
                   <Clock className="h-3.5 w-3.5 shrink-0 text-[#2457D6]" />
                   <span>
                     {historyNotice ??
-                      'Lịch sử hội thoại sẽ đồng bộ khi tính năng trò chuyện hoàn thiện.'}
+                      'Bạn chưa có hội thoại nào.'}
                   </span>
                 </p>
               )}
@@ -754,6 +783,13 @@ export function ChatbotWidget({ isOpen, onToggle, onClose }: ChatbotWidgetProps)
 
       <ViolationReportModal
         open={Boolean(reportListing)}
+        onSubmit={async (reason) => {
+          if (!reportListing || !accessToken) throw new Error()
+          await apiRequest('/reports', { method: 'POST', token: accessToken,
+            body: { targetType: 'listing', targetId: reportListing.id, reason } })
+          setReportListing(null)
+          setActionNotice('Đã gửi báo cáo cho quản trị viên.')
+        }}
         targetType="listing"
         targetTitle={reportListing?.title ?? ''}
         onClose={() => setReportListing(null)}

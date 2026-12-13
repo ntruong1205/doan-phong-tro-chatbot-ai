@@ -20,6 +20,11 @@ describe('KAN-12 reviews', () => {
       api.post(path).set(auth('student')).send(good),
     ]);
     expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+    const edit = { ...good, listingId: String(listing) };
+    await api.patch('/api/v1/reviews').set(auth('otherStudent')).send(edit).expect(404);
+    await api.patch('/api/v1/reviews').set(auth('student')).send({ ...edit, comment: 'Đã sửa' }).expect(200);
+    const mine = await api.get('/api/v1/reviews/mine').set(auth('student')).expect(200);
+    expect(mine.body[0].comment).toBe('Đã sửa');
     const low = await api.post(path).set(auth('otherStudent')).send({ rating: 1, comment: 'Mẫu thấp' }).expect(201);
     const before = await api.get(path).expect(200);
     expect(before.body).toMatchObject({ averageRating: 3, sampleSize: 2 });

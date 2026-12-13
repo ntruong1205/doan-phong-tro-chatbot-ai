@@ -1,3 +1,4 @@
+import { usePortalRows } from '../../hooks/usePortalRows'
 import { useState } from 'react'
 import { AlertCircle, ClipboardCheck, Pencil } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
@@ -21,7 +22,7 @@ interface ModerationItem {
 
 const STATUS_TABS: Array<{ id: 'all' | ListingStatus; label: string }> = [
   { id: 'all', label: 'Tất cả' },
-  { id: ListingStatus.Draft, label: 'Bản nháp' },
+
   { id: ListingStatus.PendingReview, label: 'Chờ duyệt' },
   { id: ListingStatus.Approved, label: 'Đã duyệt' },
   { id: ListingStatus.Rejected, label: 'Bị từ chối' },
@@ -38,8 +39,7 @@ export function LandlordModerationPage() {
   const location = useLocation()
   const basePath = resolvePortalBasePath(location.pathname, 'landlord')
 
-  const [loadState] = useState<PortalBlockState | 'ready'>('unavailable')
-  const [items] = useState<ModerationItem[]>([])
+  const { loadState, rows: items } = usePortalRows<ModerationItem>('/listings/mine')
   const [activeTab, setActiveTab] = useState<'all' | ListingStatus>('all')
 
   const filtered =
@@ -98,7 +98,7 @@ export function LandlordModerationPage() {
                       </span>
                       <span className="text-[12.5px] text-[#64748B]">Phiên bản v{item.version}</span>
                       {item.decidedAt ? (
-                        <span className="text-[12.5px] text-[#64748B]">• {item.decidedAt}</span>
+                        <span className="text-[12.5px] text-[#64748B]">• {new Date(item.decidedAt).toLocaleString('vi-VN')}</span>
                       ) : null}
                     </div>
                     <h2 className="mt-2 text-[16.5px] font-bold text-[#0F172A]">{item.title}</h2>
@@ -136,13 +136,6 @@ export function LandlordModerationPage() {
         />
       ) : null}
 
-      {effectiveState === 'unavailable' ? (
-        <PortalStatusBlock
-          state="unavailable"
-          title="Lịch sử kiểm duyệt đang được hoàn thiện"
-          description="Trạng thái duyệt và lý do từ chối từng tin sẽ hiển thị tại đây khi hệ thống hỗ trợ."
-        />
-      ) : null}
 
       {effectiveState === 'error' ? (
         <PortalStatusBlock

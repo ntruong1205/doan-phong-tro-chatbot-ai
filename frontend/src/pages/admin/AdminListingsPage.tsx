@@ -334,8 +334,8 @@ export function AdminListingsPage() {
       {effectiveState === 'unavailable' ? (
         <PortalStatusBlock
           state="unavailable"
-          title="Danh sách quản lý tin đăng toàn hệ thống đang được hoàn thiện"
-          description="Khi chức năng truy vấn toàn bộ tin đăng cho quản trị viên sẵn sàng, bảng dữ liệu và thao tác ẩn tin vi phạm sẽ hiển thị tại đây."
+          title="Cần đăng nhập quản trị"
+          description="Hãy đăng nhập lại để tải dữ liệu quản trị."
         />
       ) : null}
 

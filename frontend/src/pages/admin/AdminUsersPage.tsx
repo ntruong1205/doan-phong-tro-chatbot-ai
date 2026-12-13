@@ -264,8 +264,8 @@ export function AdminUsersPage() {
       {effectiveState === 'unavailable' ? (
         <PortalStatusBlock
           state="unavailable"
-          title="Danh sách người dùng đang được hoàn thiện"
-          description="Khi chức năng quản lý tài khoản sẵn sàng, thông tin tài khoản và thao tác khóa tài khoản vi phạm sẽ hiển thị tại đây."
+          title="Cần đăng nhập quản trị"
+          description="Hãy đăng nhập lại để tải dữ liệu quản trị."
         />
       ) : null}
 

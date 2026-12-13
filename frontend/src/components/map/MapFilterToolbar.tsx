@@ -227,7 +227,7 @@ export function MapFilterToolbar({
             type="button"
             onClick={() => toggleMenu('roomType')}
             aria-expanded={openMenu === 'roomType'}
-            className={pillClass(false)}
+            className={pillClass(!!filters.roomType)}
           >
             <span>Loại phòng</span>
             <ChevronDown className="h-3.5 w-3.5" />
@@ -235,9 +235,7 @@ export function MapFilterToolbar({
 
           {openMenu === 'roomType' ? (
             <div className="absolute left-0 top-11 z-40 w-[230px] rounded-[14px] bg-white p-3 shadow-[0_14px_34px_rgba(15,23,42,0.14)]">
-              <p className="text-[12.5px] text-[#64748B]">
-                Bộ lọc theo loại phòng tạm thời chưa khả dụng và sẽ sớm ra mắt.
-              </p>
+              <select aria-label="Loại phòng" className="w-full rounded-xl border border-slate-200 bg-white p-2 text-sm" value={filters.roomType ?? ''} onChange={e => onChangeApiFilters({...filters, roomType: e.target.value || undefined})}><option value="">Tất cả loại phòng</option><option value="room">Phòng trọ</option><option value="studio">Studio</option><option value="apartment">Căn hộ mini</option><option value="shared">Ở ghép</option></select>
             </div>
           ) : null}
         </div>

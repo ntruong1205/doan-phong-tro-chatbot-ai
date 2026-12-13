@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString, Length, Max, Min } from 'class-validator';
+import { Equals, IsBoolean, IsIn, IsInt, IsOptional, IsString, Length, Max, Min } from 'class-validator';
 import { ApiError } from '../http/api-error';
 
 export class ReasonDto {
@@ -15,11 +15,31 @@ export class CreateReportDto extends ReasonDto {
 
   @IsString()
   targetId!: string;
+
+  @IsOptional()
+  @IsString()
+  @Length(1, 2000)
+  description?: string;
 }
 
 export class ChangeReportStatusDto extends ReasonDto {
   @IsIn(['in_progress', 'resolved'])
   status!: 'in_progress' | 'resolved';
+}
+
+export class LockDto extends ReasonDto {
+  @IsBoolean()
+  locked!: boolean;
+}
+
+export class HideDto extends ReasonDto {
+  @Equals(true)
+  hidden!: true;
+}
+
+export class ProcessingDto extends ReasonDto {
+  @IsIn(['processing', 'resolved'])
+  status!: 'processing' | 'resolved';
 }
 
 export class PageDto {

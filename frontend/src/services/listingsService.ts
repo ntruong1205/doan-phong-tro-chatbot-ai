@@ -4,10 +4,7 @@ import { apiRequest } from './apiClient'
 function buildListingQuery(params?: ListingSearchParams): string {
   if (!params) return ''
   const search = new URLSearchParams()
-  if (params.areaId) search.set('areaId', params.areaId)
-  if (params.minRent) search.set('minRent', params.minRent)
-  if (params.maxRent) search.set('maxRent', params.maxRent)
-  if (params.amenityIds) search.set('amenityIds', params.amenityIds)
+  for (const [key, value] of Object.entries(params)) if (value) search.set(key, value)
   const qs = search.toString()
   return qs ? `?${qs}` : ''
 }

@@ -20,6 +20,7 @@ export function formatSizeM2(value: string | number): string {
 export function resolveRenderableImageUrl(objectKey?: string): string | null {
   if (!objectKey) return null
   const trimmed = objectKey.trim()
+  if (/^[a-f0-9-]{36}\.webp$/.test(trimmed)) return '/api/v1/media/' + trimmed
   if (trimmed.startsWith('https://') || trimmed.startsWith('http://') || trimmed.startsWith('/')) {
     return trimmed
   }
